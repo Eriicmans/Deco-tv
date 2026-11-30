@@ -1,0 +1,17 @@
+#!/bin/bash
+# Hook de systemd-sleep para restaurar la salida y el audio HDMI
+# automáticamente al despertar el Deco TV de suspensión.
+
+case "$1" in
+    post)
+        USER_NAME="${IPTV_USER:-ericm}"
+        USER_UID="$(id -u "$USER_NAME" 2>/dev/null || echo 1000)"
+        SCRIPT="/home/$USER_NAME/configurar_hdmi.sh"
+        if [ -x "$SCRIPT" ]; then
+            (
+                sleep 2
+                su - "$USER_NAME" -c "DISPLAY=:0.0 XAUTHORITY=/home/$USER_NAME/.Xauthority XDG_RUNTIME_DIR=/run/user/$USER_UID $SCRIPT" >/dev/null 2>&1
+            ) &
+        fi
+        ;;
+esac

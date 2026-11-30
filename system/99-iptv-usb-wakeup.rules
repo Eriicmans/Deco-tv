@@ -1,0 +1,4 @@
+# Habilita despertar desde suspensión (S3) para receptores inalámbricos,
+# ratones y teclados USB HID (bInterfaceClass == 03) sin activar wakeup en
+# dispositivos internos como webcam o Bluetooth.
+ACTION=="add|change", SUBSYSTEM=="usb", DEVTYPE=="usb_interface", ATTR{bInterfaceClass}=="03", TEST=="../power/wakeup", ATTR{../power/wakeup}="enabled"

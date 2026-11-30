@@ -21,6 +21,9 @@ deco-tv/
 │   ├── iptv-deco.service
 │   ├── iptv-deco.desktop
 │   ├── 99-iptv-lid-ignore.conf
+│   ├── 99-iptv-usb-wakeup.rules
+│   ├── 99-iptv-hdmi-resume
+│   ├── instalar_suspension_usb.sh
 │   ├── actualizar-canales
 │   ├── crontab.example
 │   └── docker-acestream.sh
@@ -57,6 +60,10 @@ deco-tv/
 - **Autologin:** `/etc/lightdm/lightdm.conf` (`autologin-user=ericm`).
 - **Tapa cerrada:** `system/99-iptv-lid-ignore.conf` en `/etc/systemd/logind.conf.d/` + `xfce4-power-manager`.
 - **Pantalla y audio HDMI:** `configurar_hdmi.sh`.
+- **Suspensión + despertar por ratón USB:** Desde el botón de energía del mando móvil se puede elegir **Suspender** (`/api/suspend`, ~1–2 W y sin calor) o **Apagar del todo** (`/api/poweroff`). Para habilitar el despertar con ratón inalámbrico USB y restaurar el HDMI automáticamente al reanudar, ejecutar una vez en el Deco TV:
+  ```bash
+  sudo bash system/instalar_suspension_usb.sh
+  ```
 - **Autostart gráfico:** `system/iptv-deco.desktop` en `~/.config/autostart/`.
 
 ---

@@ -788,6 +788,45 @@ class IPTVController:
         threading.Thread(target=_do_poweroff, daemon=True).start()
         return {"ok": True, "message": "Apagando el Deco TV..."}
 
+    def suspend_system(self) -> Dict[str, Any]:
+        self.stop()
+        log.info("Suspensión del sistema solicitada desde el mando móvil.")
+
+        def _do_suspend() -> None:
+            time.sleep(0.6)
+            env = os.environ.copy()
+            env.setdefault("DISPLAY", ":0.0")
+            commands = [
+                ["systemctl", "suspend"],
+                ["xfce4-session-logout", "--suspend"],
+                [
+                    "dbus-send",
+                    "--system",
+                    "--print-reply",
+                    "--dest=org.freedesktop.login1",
+                    "/org/freedesktop/login1",
+                    "org.freedesktop.login1.Manager.Suspend",
+                    "boolean:true",
+                ],
+            ]
+            for cmd in commands:
+                try:
+                    res = subprocess.run(
+                        cmd,
+                        env=env,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=10,
+                    )
+                    if res.returncode == 0:
+                        return
+                except Exception:
+                    continue
+            log.error("No se pudo suspender el equipo con ninguno de los métodos configurados.")
+
+        threading.Thread(target=_do_suspend, daemon=True).start()
+        return {"ok": True, "message": "Suspendiendo el Deco TV..."}
+
     def get_status(self) -> Dict[str, Any]:
         self.reload_channels_if_needed()
         self._check_acestream()
@@ -947,6 +986,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/help":
             res = controller.toggle_remote_help(action=body.get("action"))
             self._send_json(res, status=200 if res.get("ok") else 500)
+        elif path == "/api/suspend":
+            self._send_json(controller.suspend_system())
         elif path == "/api/poweroff":
             self._send_json(controller.poweroff_system())
         else:

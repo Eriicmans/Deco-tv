@@ -507,6 +507,80 @@
       pointer-events: none;
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Power Modal / Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .power-sheet {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .power-sheet-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      padding: 2px 4px 4px;
+    }
+    .sheet-btn {
+      width: 100%;
+      text-align: left;
+      border-radius: 14px;
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .sheet-btn:active { transform: scale(0.98); }
+    .sheet-btn strong { font-size: 14px; font-weight: 600; }
+    .sheet-btn span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+    .sheet-btn.suspend {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.14);
+    }
+    .sheet-btn.suspend strong { color: #93c5fd; }
+    .sheet-btn.danger {
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.10);
+    }
+    .sheet-btn.danger strong { color: #fca5a5; }
+    .sheet-cancel {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .sheet-cancel:active { background: rgba(255, 255, 255, 0.06); }
   </style>
 </head>
 <body>
@@ -533,7 +607,7 @@
               <path d="M16 16h5v5"/>
             </svg>
           </button>
-          <button id="powerBtn" class="icon-btn power" title="Apagar portátil" aria-label="Apagar portátil">
+          <button id="powerBtn" class="icon-btn power" title="Suspender o apagar Deco TV" aria-label="Suspender o apagar Deco TV">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2v10"/>
               <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
@@ -584,6 +658,21 @@
     </div>
   </section>
 
+  <div id="powerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="powerSheetTitle">
+    <div class="power-sheet">
+      <div id="powerSheetTitle" class="power-sheet-title">Energía del Deco TV</div>
+      <button id="suspendActionBtn" class="sheet-btn suspend" type="button">
+        <strong>Suspender (recomendado)</strong>
+        <span>Sin calor y consumo mínimo (~1–2 W). Despierta haciendo clic en el ratón USB.</span>
+      </button>
+      <button id="poweroffActionBtn" class="sheet-btn danger" type="button">
+        <strong>Apagar del todo</strong>
+        <span>Apagado completo. Para encenderlo tendrás que pulsar el botón físico del portátil.</span>
+      </button>
+      <button id="cancelPowerBtn" class="sheet-cancel" type="button">Cancelar</button>
+    </div>
+  </div>
+
   <script>
     let allChannels = [];
     let allGroups = [];
@@ -604,6 +693,10 @@
     const elHelpBtn = document.getElementById("helpBtn");
     const elHelpLabel = document.getElementById("helpLabel");
     const elPowerBtn = document.getElementById("powerBtn");
+    const elPowerModal = document.getElementById("powerModal");
+    const elSuspendActionBtn = document.getElementById("suspendActionBtn");
+    const elPoweroffActionBtn = document.getElementById("poweroffActionBtn");
+    const elCancelPowerBtn = document.getElementById("cancelPowerBtn");
 
     function showToast(msg) {
       const t = document.getElementById("toast");
@@ -878,8 +971,30 @@
       await pollStatus();
     });
 
-    elPowerBtn.addEventListener("click", async () => {
-      if (!confirm("¿Seguro que quieres apagar el portátil (Deco TV)? Para volver a encenderlo tendrás que pulsar su botón físico.")) {
+    function closePowerModal() {
+      elPowerModal.classList.remove("open");
+    }
+
+    elPowerBtn.addEventListener("click", () => {
+      elPowerModal.classList.add("open");
+    });
+
+    elCancelPowerBtn.addEventListener("click", closePowerModal);
+    elPowerModal.addEventListener("click", (e) => {
+      if (e.target === elPowerModal) closePowerModal();
+    });
+
+    elSuspendActionBtn.addEventListener("click", async () => {
+      closePowerModal();
+      showToast("Suspendiendo el Deco TV...");
+      try {
+        await api("/api/suspend", "POST", {});
+      } catch (_) {}
+    });
+
+    elPoweroffActionBtn.addEventListener("click", async () => {
+      closePowerModal();
+      if (!confirm("¿Seguro que quieres apagar el portátil del todo? Para volver a encenderlo tendrás que pulsar su botón físico.")) {
         return;
       }
       showToast("Apagando el Deco TV...");
