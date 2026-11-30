@@ -1,9 +1,39 @@
 #!/bin/bash
-# Hook de systemd-sleep para restaurar la salida/audio HDMI y reconectar
-# Antigravity Remote Control (si estaba activo) al despertar de suspensión.
+# Hook de systemd-sleep para:
+#  - pre: garantizar wakeup habilitado en receptores/ratones USB HID y sus hubs padre
+#  - post: restaurar la salida/audio HDMI y reconectar Antigravity Remote Control (si estaba activo)
+
+enable_usb_hid_wakeup() {
+    for iface in /sys/bus/usb/devices/*:*; do
+        [ -f "$iface/bInterfaceClass" ] || continue
+        if [ "$(cat "$iface/bInterfaceClass" 2>/dev/null || true)" = "03" ]; then
+            p="$(readlink -f "$iface" 2>/dev/null || true)"
+            [ -n "$p" ] || continue
+            dev="$(dirname "$p")"
+            [ -w "$dev/power/control" ] && echo on > "$dev/power/control" 2>/dev/null || true
+            while [ "$p" != "/sys" ] && [ "$p" != "/" ]; do
+                p="$(dirname "$p")"
+                [ -w "$p/power/wakeup" ] && echo enabled > "$p/power/wakeup" 2>/dev/null || true
+            done
+        fi
+    done
+
+    # Asegurar que los controladores USB en /proc/acpi/wakeup sigan habilitados
+    if [ -w /proc/acpi/wakeup ]; then
+        for dev in EHC1 EHC2 XHC; do
+            if grep -qE "^${dev}[[:space:]].*\*disabled" /proc/acpi/wakeup 2>/dev/null; then
+                echo "$dev" > /proc/acpi/wakeup 2>/dev/null || true
+            fi
+        done
+    fi
+}
 
 case "$1" in
+    pre)
+        enable_usb_hid_wakeup
+        ;;
     post)
+        enable_usb_hid_wakeup
         USER_NAME="${IPTV_USER:-ericm}"
         USER_UID="$(id -u "$USER_NAME" 2>/dev/null || echo 1000)"
         SCRIPT="/home/$USER_NAME/configurar_hdmi.sh"

@@ -21,18 +21,22 @@ install -m 644 "$SCRIPT_DIR/99-iptv-usb-wakeup.rules" /etc/udev/rules.d/99-iptv-
 udevadm control --reload-rules
 udevadm trigger --subsystem-match=usb --action=change || true
 
-# Activar también de inmediato en cualquier dispositivo USB HID ya conectado
+# Activar también de inmediato en cualquier dispositivo USB HID ya conectado y su cadena de hubs padre
 for iface in /sys/bus/usb/devices/*:*; do
     [ -f "$iface/bInterfaceClass" ] || continue
     if [ "$(cat "$iface/bInterfaceClass" 2>/dev/null || true)" = "03" ]; then
-        # En sysfs, el dispositivo padre es la parte antes de ':'
-        dev_path="/sys/bus/usb/devices/${iface##*/}"
-        dev_path="${dev_path%:*}"
-        if [ -w "$dev_path/power/wakeup" ]; then
-            echo enabled > "$dev_path/power/wakeup"
-            prod="$(cat "$dev_path/product" 2>/dev/null || echo 'USB HID')"
-            echo "   ✓ Wakeup activado ahora en: $prod ($dev_path)"
-        fi
+        p="$(readlink -f "$iface" 2>/dev/null || true)"
+        [ -n "$p" ] || continue
+        dev="$(dirname "$p")"
+        prod="$(cat "$dev/product" 2>/dev/null || echo 'USB HID')"
+        [ -w "$dev/power/control" ] && echo on > "$dev/power/control" || true
+        while [ "$p" != "/sys" ] && [ "$p" != "/" ]; do
+            p="$(dirname "$p")"
+            if [ -w "$p/power/wakeup" ]; then
+                echo enabled > "$p/power/wakeup"
+                echo "   ✓ Wakeup activado en: $p ($prod)"
+            fi
+        done
     fi
 done
 
