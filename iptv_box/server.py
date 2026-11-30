@@ -1265,6 +1265,30 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(STATIC_DIR / "remote.html", "text/html; charset=utf-8")
         elif path in ("/tv", "/tv.html"):
             self._send_file(STATIC_DIR / "tv.html", "text/html; charset=utf-8")
+        elif path == "/api/wallpapers":
+            wp_dir = STATIC_DIR / "wallpapers"
+            exts = {".jpg", ".jpeg", ".png", ".webp"}
+            files = []
+            if wp_dir.is_dir():
+                for p in sorted(wp_dir.iterdir()):
+                    if p.is_file() and p.suffix.lower() in exts:
+                        files.append(f"/wallpapers/{urllib.parse.quote(p.name)}")
+            self._send_json({"wallpapers": files})
+        elif path.startswith("/wallpapers/"):
+            name = Path(urllib.parse.unquote(path[len("/wallpapers/"):])).name
+            wp_file = (STATIC_DIR / "wallpapers" / name).resolve()
+            wp_root = (STATIC_DIR / "wallpapers").resolve()
+            ext_map = {
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".png": "image/png",
+                ".webp": "image/webp",
+            }
+            ctype = ext_map.get(wp_file.suffix.lower())
+            if ctype and wp_file.is_file() and wp_file.parent == wp_root:
+                self._send_file(wp_file, ctype)
+            else:
+                self._send_bytes(b"Not Found", "text/plain", status=HTTPStatus.NOT_FOUND)
         elif path == "/manifest.json":
             manifest = {
                 "name": "Mi Deco IPTV",
