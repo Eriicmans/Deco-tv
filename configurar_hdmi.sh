@@ -28,8 +28,10 @@ done
 
 # 4. Configurar pantallas según presencia de HDMI y estado de la tapa
 if [ -n "$HDMI_OUT" ]; then
-    # Comprobar si el televisor soporta 1920x1080; si no, usar modo preferido (--auto)
-    if echo "$XRANDR_OUT" | awk -v out="$HDMI_OUT" '$1==out{f=1;next} /^[^ ]/{f=0} f && $1=="1920x1080"{found=1} END{exit !found}'; then
+    # Comprobar si el televisor soporta 1920x1080 (priorizando 50 Hz para TV europea); si no, usar --auto
+    if echo "$XRANDR_OUT" | awk -v out="$HDMI_OUT" '$1==out{f=1;next} /^[^ ]/{f=0} f && $1=="1920x1080" && $0 ~ /50\.00/{found=1} END{exit !found}'; then
+        HDMI_MODE="--mode 1920x1080 --rate 50.00"
+    elif echo "$XRANDR_OUT" | awk -v out="$HDMI_OUT" '$1==out{f=1;next} /^[^ ]/{f=0} f && $1=="1920x1080"{found=1} END{exit !found}'; then
         HDMI_MODE="--mode 1920x1080"
     else
         HDMI_MODE="--auto"
