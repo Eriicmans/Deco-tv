@@ -912,6 +912,112 @@ class IPTVController:
                 return {"ok": True, "paused": is_paused}
         return {"ok": False}
 
+    @staticmethod
+    def _format_audio_tracks(raw_tracks: Any) -> List[Dict[str, Any]]:
+        lang_names = {
+            "spa": "Español",
+            "es": "Español",
+            "eng": "Inglés",
+            "en": "Inglés",
+            "cat": "Catalán",
+            "ca": "Catalán",
+            "eus": "Euskera",
+            "baq": "Euskera",
+            "eu": "Euskera",
+            "glg": "Gallego",
+            "gl": "Gallego",
+            "por": "Portugués",
+            "pt": "Portugués",
+            "fra": "Francés",
+            "fre": "Francés",
+            "fr": "Francés",
+            "ita": "Italiano",
+            "it": "Italiano",
+            "deu": "Alemán",
+            "ger": "Alemán",
+            "de": "Alemán",
+            "qaa": "V.O. / Alternativo",
+            "qad": "Audiodescripción",
+            "mul": "Múltiple",
+            "und": "",
+        }
+        tracks: List[Dict[str, Any]] = []
+        if not isinstance(raw_tracks, list):
+            return tracks
+
+        for t in raw_tracks:
+            if not isinstance(t, dict) or t.get("type") != "audio":
+                continue
+            tid = t.get("id")
+            if tid is None:
+                continue
+            title = str(t.get("title") or "").strip()
+            lang_code = str(t.get("lang") or "").strip().lower()
+            lang_label = lang_names.get(lang_code, lang_code.upper() if lang_code else "")
+            codec = str(t.get("codec") or "").strip().upper()
+            channels = str(t.get("demux-channels") or "").strip()
+            if not channels and t.get("audio-channels"):
+                ch_count = t.get("audio-channels")
+                channels = "stereo" if ch_count == 2 else ("mono" if ch_count == 1 else f"{ch_count}ch")
+
+            if title:
+                label = title
+                if lang_label and lang_label.lower() not in title.lower():
+                    label = f"{title} ({lang_label})"
+            elif lang_label:
+                label = f"Pista {tid} · {lang_label}"
+            else:
+                label = f"Pista {tid}"
+
+            meta_parts = [p for p in (codec, channels) if p]
+            tracks.append(
+                {
+                    "id": tid,
+                    "label": label,
+                    "title": title,
+                    "lang": lang_label or lang_code,
+                    "meta": " · ".join(meta_parts),
+                    "selected": bool(t.get("selected")),
+                }
+            )
+        return tracks
+
+    def get_audio_tracks(self) -> Dict[str, Any]:
+        with self.lock:
+            if self.state not in ("playing", "paused"):
+                return {"ok": True, "playing": False, "tracks": [], "current_aid": None}
+            res = self.mpv_command(["get_property", "track-list"], timeout=0.8)
+            tracks = self._format_audio_tracks(res.get("data") if res and res.get("error") == "success" else [])
+            current_aid = next((t["id"] for t in tracks if t["selected"]), None)
+            if current_aid is None:
+                aid_res = self.mpv_command(["get_property", "aid"], timeout=0.4)
+                if aid_res and aid_res.get("error") == "success":
+                    current_aid = aid_res.get("data")
+                    for t in tracks:
+                        t["selected"] = t["id"] == current_aid
+            return {"ok": True, "playing": True, "tracks": tracks, "current_aid": current_aid}
+
+    def set_audio_track(self, track_id: Any) -> Dict[str, Any]:
+        with self.lock:
+            if self.state not in ("playing", "paused"):
+                return {"ok": False, "error": "No hay reproducción activa"}
+            try:
+                tid = int(track_id)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "Pista de audio inválida"}
+
+            res = self.mpv_command(["set_property", "aid", tid], timeout=0.8)
+            if not res or res.get("error") != "success":
+                return {"ok": False, "error": "No se pudo cambiar la pista de audio"}
+
+            tl = self.mpv_command(["get_property", "track-list"], timeout=0.8)
+            tracks = self._format_audio_tracks(tl.get("data") if tl and tl.get("error") == "success" else [])
+            chosen = next((t for t in tracks if t["id"] == tid), None)
+            label = chosen["label"] if chosen else f"Pista {tid}"
+            self.audio_track_info = label
+            self.mpv_command(["show-text", f"Audio: {label}", "2500"])
+            return {"ok": True, "aid": tid, "audio": label, "tracks": tracks}
+
     def cycle_audio(self) -> Dict[str, Any]:
         with self.lock:
             if self.state not in ("playing", "paused"):
@@ -1320,6 +1426,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_bytes(svg_bytes, "image/svg+xml")
         elif path == "/api/status":
             self._send_json(controller.get_status())
+        elif path == "/api/audio":
+            self._send_json(controller.get_audio_tracks())
         elif path == "/api/metrics":
             self._send_json(controller.metrics.collect())
         elif path == "/api/channels":
@@ -1349,7 +1457,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/pause":
             self._send_json(controller.toggle_pause())
         elif path == "/api/audio":
-            self._send_json(controller.cycle_audio())
+            tid = body.get("id") if body.get("id") is not None else body.get("aid")
+            if tid is not None:
+                res = controller.set_audio_track(tid)
+                self._send_json(res, status=200 if res.get("ok") else 400)
+            else:
+                self._send_json(controller.cycle_audio())
         elif path == "/api/zap":
             direction = int(body.get("dir", 1))
             self._send_json(controller.zap(1 if direction >= 0 else -1))

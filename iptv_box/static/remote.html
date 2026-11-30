@@ -429,6 +429,7 @@
 
     /* Playback buttons */
     .controls {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 8px;
@@ -448,11 +449,136 @@
       justify-content: center;
       gap: 4px;
       cursor: pointer;
-      transition: transform 0.1s ease, background 0.12s ease;
+      transition: transform 0.1s ease, background 0.12s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .ctrl-btn:active { transform: scale(0.94); background: #272730; }
     .ctrl-btn.stop { color: #fca5a5; border-color: rgba(239, 68, 68, 0.25); }
     .ctrl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .ctrl-btn.audio-open {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+    }
+
+    .audio-chevron {
+      font-size: 10px;
+      line-height: 1;
+      opacity: 0.75;
+      transition: transform 0.18s ease;
+    }
+    .ctrl-btn.audio-open .audio-chevron {
+      transform: rotate(180deg);
+      opacity: 1;
+    }
+
+    .audio-dropdown {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      right: 0;
+      width: min(290px, 100%);
+      background: rgba(20, 20, 25, 0.98);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.6);
+      z-index: 45;
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+      transform-origin: bottom right;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+    }
+    .audio-dropdown.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
+    }
+    .audio-dd-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .audio-dd-count {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #93c5fd;
+    }
+    .audio-dd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .audio-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+    }
+    .audio-option:active {
+      transform: scale(0.98);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .audio-option.selected {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #dbeafe;
+    }
+    .audio-option-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .audio-option-label {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .audio-option-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .audio-option.selected .audio-option-meta {
+      color: #93c5fd;
+    }
+    .audio-option-check {
+      flex-shrink: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+    .audio-dd-empty {
+      padding: 14px 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
 
     /* Volume row */
     .vol-row {
@@ -954,10 +1080,22 @@
     <div id="siblings" class="siblings"></div>
 
     <div class="controls">
+      <div id="audioDropdown" class="audio-dropdown" role="menu" aria-label="Pistas de audio">
+        <div class="audio-dd-head">
+          <span>Pistas de audio</span>
+          <span id="audioTrackCount" class="audio-dd-count"></span>
+        </div>
+        <div id="audioTrackList" class="audio-dd-list">
+          <div class="audio-dd-empty">Cargando pistas...</div>
+        </div>
+      </div>
       <button class="ctrl-btn" onclick="zap(-1)" title="Canal anterior">CH −</button>
       <button id="pauseBtn" class="ctrl-btn primary" onclick="togglePause()" title="Pausar / Reanudar">Pausa</button>
       <button class="ctrl-btn stop" onclick="stopPlay()" title="Detener">Stop</button>
-      <button class="ctrl-btn" onclick="cycleAudio()" title="Cambiar pista de audio">Audio</button>
+      <button id="audioBtn" class="ctrl-btn" type="button" onclick="toggleAudioMenu(event)" aria-haspopup="true" aria-expanded="false" title="Elegir pista de audio">
+        <span>Audio</span>
+        <span class="audio-chevron" aria-hidden="true">▴</span>
+      </button>
       <button class="ctrl-btn" onclick="zap(1)" title="Siguiente canal">CH +</button>
     </div>
 
@@ -1007,6 +1145,11 @@
     const elSuspendActionBtn = document.getElementById("suspendActionBtn");
     const elPoweroffActionBtn = document.getElementById("poweroffActionBtn");
     const elCancelPowerBtn = document.getElementById("cancelPowerBtn");
+    const elAudioBtn = document.getElementById("audioBtn");
+    const elAudioDropdown = document.getElementById("audioDropdown");
+    const elAudioTrackList = document.getElementById("audioTrackList");
+    const elAudioTrackCount = document.getElementById("audioTrackCount");
+    let audioMenuOpen = false;
 
     function showToast(msg) {
       const t = document.getElementById("toast");
@@ -1183,6 +1326,7 @@
     }
 
     async function playChannel(id) {
+      closeAudioMenu();
       showToast("Enviando canal a la tele...");
       await api("/api/play", "POST", { id });
       await pollStatus();
@@ -1190,6 +1334,7 @@
     }
 
     async function stopPlay() {
+      closeAudioMenu();
       await api("/api/stop", "POST", {});
       await pollStatus();
       renderList();
@@ -1200,12 +1345,86 @@
       await pollStatus();
     }
 
-    async function cycleAudio() {
-      const r = await api("/api/audio", "POST", {});
-      if (r.audio) showToast(r.audio);
+    function closeAudioMenu() {
+      if (!audioMenuOpen) return;
+      audioMenuOpen = false;
+      elAudioDropdown.classList.remove("open");
+      elAudioBtn.classList.remove("audio-open");
+      elAudioBtn.setAttribute("aria-expanded", "false");
     }
 
+    async function toggleAudioMenu(ev) {
+      if (ev) ev.stopPropagation();
+      if (audioMenuOpen) {
+        closeAudioMenu();
+        return;
+      }
+
+      audioMenuOpen = true;
+      elAudioDropdown.classList.add("open");
+      elAudioBtn.classList.add("audio-open");
+      elAudioBtn.setAttribute("aria-expanded", "true");
+      elAudioTrackCount.textContent = "";
+      elAudioTrackList.innerHTML = `<div class="audio-dd-empty">Cargando pistas...</div>`;
+
+      try {
+        const data = await api("/api/audio");
+        if (!audioMenuOpen) return;
+        if (!data.playing) {
+          elAudioTrackList.innerHTML = `<div class="audio-dd-empty">Reproduce un canal para elegir la pista de audio</div>`;
+          return;
+        }
+        const tracks = data.tracks || [];
+        if (!tracks.length) {
+          elAudioTrackList.innerHTML = `<div class="audio-dd-empty">No hay pistas de audio disponibles</div>`;
+          return;
+        }
+        elAudioTrackCount.textContent = `${tracks.length}`;
+        elAudioTrackList.innerHTML = tracks.map(t => `
+          <button class="audio-option ${t.selected ? "selected" : ""}" type="button" role="menuitemradio" aria-checked="${t.selected ? "true" : "false"}" onclick="selectAudioTrack(${Number(t.id)})">
+            <span class="audio-option-main">
+              <span class="audio-option-label">${escapeHtml(t.label)}</span>
+              ${t.meta ? `<span class="audio-option-meta">${escapeHtml(t.meta)}</span>` : ""}
+            </span>
+            ${t.selected ? `<span class="audio-option-check" aria-hidden="true">✓</span>` : ""}
+          </button>
+        `).join("");
+      } catch (_) {
+        if (audioMenuOpen) {
+          elAudioTrackList.innerHTML = `<div class="audio-dd-empty">No se pudieron cargar las pistas</div>`;
+        }
+      }
+    }
+
+    async function selectAudioTrack(trackId) {
+      closeAudioMenu();
+      try {
+        const r = await api("/api/audio", "POST", { id: trackId });
+        if (r.ok && r.audio) {
+          showToast(`Audio: ${r.audio}`);
+        } else {
+          showToast(r.error || "No se pudo cambiar la pista de audio");
+        }
+      } catch (_) {
+        showToast("Error cambiando la pista de audio");
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!audioMenuOpen) return;
+      if (!elAudioDropdown.contains(e.target) && !elAudioBtn.contains(e.target)) {
+        closeAudioMenu();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && audioMenuOpen) {
+        closeAudioMenu();
+      }
+    });
+
     async function zap(dir) {
+      closeAudioMenu();
       await api("/api/zap", "POST", { dir });
       await pollStatus();
       renderList();
