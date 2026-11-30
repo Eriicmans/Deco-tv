@@ -2,4 +2,4 @@
 # ratones y teclados USB HID (bInterfaceClass == 03) y toda su cadena de
 # hubs padre (hub intermedio, root hub y controlador PCI), sin activar
 # wakeup en dispositivos internos como webcam o Bluetooth.
-ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", RUN+="/bin/sh -c 'p=/sys$devpath; dev=$(dirname \"$p\"); [ -w \"$dev/power/control\" ] && echo on > \"$dev/power/control\"; while [ \"$p\" != /sys ] && [ \"$p\" != / ]; do p=$(dirname \"$p\"); [ -w \"$p/power/wakeup\" ] && echo enabled > \"$p/power/wakeup\"; done'"
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", RUN+="/usr/lib/systemd/system-sleep/99-iptv-hdmi-resume pre"
