@@ -581,6 +581,235 @@
       cursor: pointer;
     }
     .sheet-cancel:active { background: rgba(255, 255, 255, 0.06); }
+
+    /* Performance Button & Collapsible Drawer */
+    .icon-btn.perf.active {
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.55);
+      background: var(--accent-soft);
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.22);
+    }
+
+    @media (max-width: 420px) {
+      .count-pill { display: none; }
+      .header-meta { gap: 6px; }
+    }
+
+    .perf-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      padding: 0 14px;
+    }
+    .perf-drawer.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      padding-top: 12px;
+    }
+    .perf-drawer-inner {
+      overflow: hidden;
+    }
+
+    .perf-card {
+      background: linear-gradient(180deg, rgba(24, 24, 30, 0.96), rgba(16, 16, 20, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .perf-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .perf-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .perf-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+    }
+    .thermal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .thermal-badge .t-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .thermal-badge.cool {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .thermal-badge.cool .t-dot { background: var(--green); box-shadow: 0 0 6px rgba(34, 197, 94, 0.7); }
+    .thermal-badge.warm {
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .thermal-badge.warm .t-dot { background: var(--amber); box-shadow: 0 0 6px rgba(245, 158, 11, 0.7); }
+    .thermal-badge.hot {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.16);
+    }
+    .thermal-badge.hot .t-dot { background: var(--red); box-shadow: 0 0 6px rgba(239, 68, 68, 0.7); }
+
+    .perf-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .perf-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .perf-close:active { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+
+    .perf-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .metric-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .metric-box.wide {
+      grid-column: 1 / -1;
+    }
+    .metric-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .metric-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .metric-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .metric-val.small {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .bar-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.35s ease, background-color 0.25s ease;
+    }
+    .bar-fill.ok { background: var(--green); }
+    .bar-fill.warn { background: var(--amber); }
+    .bar-fill.crit { background: var(--red); }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .temp-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 2px;
+      border-top: 1px solid var(--border);
+    }
+    .temp-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .temp-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .temp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 9px;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .temp-pill .tp-name { color: var(--muted); font-size: 11px; }
+    .temp-pill .tp-val { font-weight: 700; color: var(--text); }
+    .temp-pill.cool .tp-val { color: #86efac; }
+    .temp-pill.warm .tp-val { color: #fcd34d; }
+    .temp-pill.hot {
+      border-color: rgba(239, 68, 68, 0.38);
+      background: rgba(239, 68, 68, 0.10);
+    }
+    .temp-pill.hot .tp-val { color: #fca5a5; }
   </style>
 </head>
 <body>
@@ -598,6 +827,11 @@
           <button id="helpBtn" class="help-btn" title="Activar o desactivar ayuda remota (Antigravity)" aria-label="Ayuda remota">
             <span class="help-dot"></span>
             <span id="helpLabel">Ayuda OFF</span>
+          </button>
+          <button id="perfBtn" class="icon-btn perf" title="Rendimiento y temperaturas" aria-label="Rendimiento y temperaturas" aria-expanded="false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+            </svg>
           </button>
           <button id="refreshBtn" class="icon-btn" title="Actualizar canales" aria-label="Actualizar canales">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -626,6 +860,83 @@
 
       <div id="chips" class="chips"></div>
     </header>
+
+    <section id="perfDrawer" class="perf-drawer" aria-hidden="true">
+      <div class="perf-drawer-inner">
+        <div class="perf-card">
+          <div class="perf-head">
+            <div class="perf-title-group">
+              <span class="perf-title">Rendimiento</span>
+              <span id="perfThermalBadge" class="thermal-badge">
+                <span class="t-dot"></span>
+                <span id="perfThermalText">Leyendo...</span>
+              </span>
+            </div>
+            <div class="perf-meta-right">
+              <span id="perfUptime">--</span>
+              <button id="perfCloseBtn" class="perf-close" type="button" aria-label="Cerrar rendimiento">&times;</button>
+            </div>
+          </div>
+
+          <div class="perf-grid">
+            <div class="metric-box">
+              <div class="metric-top">
+                <span class="metric-label">CPU</span>
+                <span id="mCpuPct" class="metric-val">--%</span>
+              </div>
+              <div class="bar-track"><div id="mCpuBar" class="bar-fill"></div></div>
+              <div id="mCpuSub" class="metric-sub">Cargando...</div>
+            </div>
+
+            <div class="metric-box">
+              <div class="metric-top">
+                <span class="metric-label">RAM</span>
+                <span id="mRamPct" class="metric-val">--%</span>
+              </div>
+              <div class="bar-track"><div id="mRamBar" class="bar-fill"></div></div>
+              <div id="mRamSub" class="metric-sub">-- / -- GB</div>
+            </div>
+
+            <div class="metric-box">
+              <div class="metric-top">
+                <span id="mDiskLabel" class="metric-label">Disco</span>
+                <span id="mDiskPct" class="metric-val">--%</span>
+              </div>
+              <div class="bar-track"><div id="mDiskBar" class="bar-fill"></div></div>
+              <div id="mDiskSub" class="metric-sub">En reposo</div>
+            </div>
+
+            <div class="metric-box">
+              <div class="metric-top">
+                <span class="metric-label">Red</span>
+                <span id="mNetVal" class="metric-val small">--</span>
+              </div>
+              <div class="bar-track"><div id="mNetBar" class="bar-fill"></div></div>
+              <div id="mNetSub" class="metric-sub">--</div>
+            </div>
+
+            <div id="mGpuBox" class="metric-box wide" style="display:none;">
+              <div class="metric-top">
+                <span id="mGpuLabel" class="metric-label">GPU integrada</span>
+                <span id="mGpuPct" class="metric-val">--%</span>
+              </div>
+              <div class="bar-track"><div id="mGpuBar" class="bar-fill"></div></div>
+              <div id="mGpuSub" class="metric-sub">-- MHz</div>
+            </div>
+          </div>
+
+          <div class="temp-section">
+            <div class="temp-section-title">
+              <span>Temperaturas</span>
+              <span id="perfFanInfo"></span>
+            </div>
+            <div id="perfTemps" class="temp-pills">
+              <span class="metric-sub">Leyendo sensores...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <main id="channelList" class="list">
       <div class="empty">Cargando canales...</div>
@@ -1002,6 +1313,155 @@
         await api("/api/poweroff", "POST", {});
       } catch (_) {}
     });
+
+    // ---------- Panel desplegable de rendimiento ----------
+    const elPerfBtn = document.getElementById("perfBtn");
+    const elPerfDrawer = document.getElementById("perfDrawer");
+    const elPerfCloseBtn = document.getElementById("perfCloseBtn");
+    let perfOpen = false;
+    let perfTimer = null;
+
+    function setBar(el, pct) {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      el.style.width = `${clamped}%`;
+      el.className = "bar-fill " + (clamped >= 85 ? "crit" : clamped >= 60 ? "warn" : "ok");
+    }
+
+    function fmtRate(kbps) {
+      const v = Number(kbps) || 0;
+      if (v >= 1024) return `${(v / 1024).toFixed(1)} MB/s`;
+      return `${Math.round(v)} KB/s`;
+    }
+
+    function fmtNetMbps(kbps) {
+      const mbps = ((Number(kbps) || 0) * 8) / 1024;
+      if (mbps >= 1) return `${mbps.toFixed(1)} Mbps`;
+      return `${Math.round(Number(kbps) || 0)} KB/s`;
+    }
+
+    function tempClass(t) {
+      if (t >= 80) return "hot";
+      if (t >= 65) return "warm";
+      return "cool";
+    }
+
+    function renderMetrics(m) {
+      if (!m) return;
+
+      // Badge térmico y uptime
+      const badge = document.getElementById("perfThermalBadge");
+      const badgeTxt = document.getElementById("perfThermalText");
+      const st = m.thermal_status || "unknown";
+      badge.className = "thermal-badge" + (st !== "unknown" ? ` ${st}` : "");
+      if (m.max_temp_c !== null && m.max_temp_c !== undefined) {
+        const label = st === "hot" ? "Caliente" : st === "warm" ? "Tibio" : "Fresco";
+        badgeTxt.textContent = `${label} · ${Math.round(m.max_temp_c)} °C`;
+      } else {
+        badgeTxt.textContent = "Activo";
+      }
+      document.getElementById("perfUptime").textContent = `⏱ ${m.uptime_human || "--"}`;
+
+      // CPU
+      const cpu = m.cpu || {};
+      document.getElementById("mCpuPct").textContent = `${Math.round(cpu.percent || 0)}%`;
+      setBar(document.getElementById("mCpuBar"), cpu.percent);
+      const cpuParts = [];
+      if (cpu.temp_c !== null && cpu.temp_c !== undefined) cpuParts.push(`${Math.round(cpu.temp_c)} °C`);
+      if (cpu.freq_mhz) cpuParts.push(`${(cpu.freq_mhz / 1000).toFixed(2)} GHz`);
+      if (cpu.load_1m !== undefined) cpuParts.push(`carga ${cpu.load_1m}`);
+      document.getElementById("mCpuSub").textContent = cpuParts.join(" · ") || `${cpu.cores || 1} núcleos`;
+
+      // RAM
+      const ram = m.ram || {};
+      document.getElementById("mRamPct").textContent = `${Math.round(ram.percent || 0)}%`;
+      setBar(document.getElementById("mRamBar"), ram.percent);
+      let ramSub = `${ram.used_gb ?? "--"} / ${ram.total_gb ?? "--"} GB`;
+      if (ram.swap_used_gb && ram.swap_used_gb > 0.05) {
+        ramSub += ` · swap ${ram.swap_used_gb} GB`;
+      }
+      document.getElementById("mRamSub").textContent = ramSub;
+
+      // Disco
+      const disk = m.disk || {};
+      document.getElementById("mDiskLabel").textContent = `Disco (${disk.device || "HDD"})`;
+      document.getElementById("mDiskPct").textContent = `${Math.round(disk.busy_percent || 0)}%`;
+      setBar(document.getElementById("mDiskBar"), disk.busy_percent);
+      const ioActive = (disk.read_kbps || 0) + (disk.write_kbps || 0) >= 2;
+      const ioText = ioActive
+        ? `↓${fmtRate(disk.read_kbps)} ↑${fmtRate(disk.write_kbps)}`
+        : "En reposo";
+      document.getElementById("mDiskSub").textContent = `${ioText} · ${disk.percent ?? "--"}% usado`;
+
+      // Red
+      const net = m.network || {};
+      document.getElementById("mNetVal").textContent = `↓ ${fmtNetMbps(net.rx_kbps)}`;
+      // Barra orientativa sobre 50 Mbps (suficiente para cualquier stream 1080p/4K)
+      const netPct = Math.min(100, (((net.rx_kbps || 0) * 8) / 1024 / 50) * 100);
+      setBar(document.getElementById("mNetBar"), netPct);
+      document.getElementById("mNetSub").textContent = `↑ ${fmtNetMbps(net.tx_kbps)} · ${net.interface || "Red"}`;
+
+      // GPU integrada (solo si el kernel expone frecuencias i915)
+      const gpuBox = document.getElementById("mGpuBox");
+      if (m.gpu) {
+        gpuBox.style.display = "";
+        document.getElementById("mGpuLabel").textContent = m.gpu.name || "GPU integrada";
+        document.getElementById("mGpuPct").textContent = `${Math.round(m.gpu.percent || 0)}%`;
+        setBar(document.getElementById("mGpuBar"), m.gpu.percent);
+        document.getElementById("mGpuSub").textContent = m.gpu.max_mhz
+          ? `${m.gpu.freq_mhz} / ${m.gpu.max_mhz} MHz`
+          : `${m.gpu.freq_mhz} MHz`;
+      } else {
+        gpuBox.style.display = "none";
+      }
+
+      // Ventiladores
+      const fans = m.fans || [];
+      document.getElementById("perfFanInfo").textContent = fans.length
+        ? fans.map(f => `${f.rpm} RPM`).join(" · ")
+        : "";
+
+      // Temperaturas detalladas
+      const elTemps = document.getElementById("perfTemps");
+      const temps = m.temperatures || [];
+      if (!temps.length) {
+        elTemps.innerHTML = `<span class="metric-sub">Sin sensores de temperatura disponibles</span>`;
+      } else {
+        elTemps.innerHTML = temps.map(t => {
+          const cls = tempClass(t.temp_c);
+          return `<span class="temp-pill ${cls}"><span class="tp-name">${escapeHtml(t.label)}</span><span class="tp-val">${Math.round(t.temp_c)}°C</span></span>`;
+        }).join("");
+      }
+    }
+
+    async function pollMetrics() {
+      if (!perfOpen) return;
+      try {
+        const data = await api("/api/metrics");
+        if (perfOpen) renderMetrics(data);
+      } catch (_) {}
+    }
+
+    function setPerfOpen(open) {
+      perfOpen = open;
+      elPerfDrawer.classList.toggle("open", open);
+      elPerfDrawer.setAttribute("aria-hidden", open ? "false" : "true");
+      elPerfBtn.classList.toggle("active", open);
+      elPerfBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (perfTimer) {
+        clearInterval(perfTimer);
+        perfTimer = null;
+      }
+      if (open) {
+        if (window.scrollY > 40) {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        pollMetrics();
+        perfTimer = setInterval(pollMetrics, 2000);
+      }
+    }
+
+    elPerfBtn.addEventListener("click", () => setPerfOpen(!perfOpen));
+    elPerfCloseBtn.addEventListener("click", () => setPerfOpen(false));
 
     (async () => {
       await loadChannels();
