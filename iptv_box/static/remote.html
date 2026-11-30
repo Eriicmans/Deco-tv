@@ -873,7 +873,6 @@
               </span>
             </div>
             <div class="perf-meta-right">
-              <span id="perfUptime">--</span>
               <button id="perfCloseBtn" class="perf-close" type="button" aria-label="Cerrar rendimiento">&times;</button>
             </div>
           </div>
@@ -1348,7 +1347,7 @@
     function renderMetrics(m) {
       if (!m) return;
 
-      // Badge térmico y uptime
+      // Badge térmico
       const badge = document.getElementById("perfThermalBadge");
       const badgeTxt = document.getElementById("perfThermalText");
       const st = m.thermal_status || "unknown";
@@ -1359,7 +1358,6 @@
       } else {
         badgeTxt.textContent = "Activo";
       }
-      document.getElementById("perfUptime").textContent = `⏱ ${m.uptime_human || "--"}`;
 
       // CPU
       const cpu = m.cpu || {};
