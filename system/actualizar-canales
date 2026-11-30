@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /usr/bin/python3 /home/ericm/actualizar_canales.py "$@"

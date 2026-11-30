@@ -1,0 +1,971 @@
+#!/usr/bin/env python3
+"""Backend ligero para decodificador IPTV propio (mpv IPC + mando web móvil + pantalla TV)."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import qrcode
+import qrcode.image.svg
+
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+M3U_PATH = Path(os.environ.get("IPTV_M3U_PATH", str(Path.home() / "canales.m3u")))
+FAVORITES_PATH = APP_DIR / "favorites.json"
+_DEFAULT_UPDATER = APP_DIR.parent / "actualizar_canales.py"
+UPDATER_SCRIPT = Path(
+    os.environ.get(
+        "IPTV_UPDATER_SCRIPT",
+        str(_DEFAULT_UPDATER if _DEFAULT_UPDATER.exists() else Path.home() / "actualizar_canales.py"),
+    )
+)
+AGY_BIN = Path(os.environ.get("AGY_BIN", str(Path.home() / ".local/bin/agy")))
+MPV_SOCK = Path("/tmp/iptv-mpv.sock")
+ACESTREAM_API = os.environ.get(
+    "ACESTREAM_API", "http://127.0.0.1:6878/webui/api/service?method=get_version"
+)
+PORT = int(os.environ.get("IPTV_PORT", "8080"))
+
+EXTINF_ATTR_RE = re.compile(r'([\w-]+)="([^"]*)"')
+BASE_NAME_STRIP_RE = re.compile(
+    r"\s*(?:\(?\s*opci[oó]n\s*\d+\s*\)?|\b(?:1080p|720p|4k|uhd|fhd|hd|sd)\b|\*+|\s*-\s*\d+)\s*$",
+    re.IGNORECASE,
+)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(asctime)s] %(levelname)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
+log = logging.getLogger("iptv_box")
+
+
+def get_local_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+
+
+def normalize_base_name(name: str) -> str:
+    prev = name.strip()
+    for _ in range(4):
+        cleaned = BASE_NAME_STRIP_RE.sub("", prev).strip(" -–|")
+        if cleaned == prev or not cleaned:
+            break
+        prev = cleaned
+    return prev.lower()
+
+
+def extract_ace_id(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    qs = urllib.parse.parse_qs(parsed.query)
+    if "id" in qs and qs["id"]:
+        return qs["id"][0].strip().lower()
+    return url.strip()
+
+
+def parse_m3u(path: Path) -> List[Dict[str, Any]]:
+    if not path.exists():
+        return []
+    channels: List[Dict[str, Any]] = []
+    attrs: Dict[str, str] = {}
+    name = ""
+    idx = 0
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#EXTINF:"):
+            meta, _, title = line.partition(",")
+            attrs = {k.lower(): v for k, v in EXTINF_ATTR_RE.findall(meta)}
+            name = title.strip() or "Canal"
+            continue
+        if line.startswith("#"):
+            continue
+        ace_id = extract_ace_id(line)
+        channels.append(
+            {
+                "index": idx,
+                "id": ace_id,
+                "name": name or f"Canal {idx + 1}",
+                "base_key": normalize_base_name(name or f"Canal {idx + 1}"),
+                "group": attrs.get("group-title", "Otros") or "Otros",
+                "logo": attrs.get("tvg-logo", ""),
+                "tvg_id": attrs.get("tvg-id", ""),
+                "url": line,
+            }
+        )
+        idx += 1
+        attrs = {}
+        name = ""
+    return channels
+
+
+class IPTVController:
+    def __init__(self) -> None:
+        self.lock = threading.RLock()
+        self.channels: List[Dict[str, Any]] = []
+        self.m3u_mtime: float = 0.0
+        self.favorites: List[str] = []
+        self.load_favorites()
+        self.reload_channels_if_needed(force=True)
+
+        self.mpv_proc: Optional[subprocess.Popen] = None
+        self.current_channel: Optional[Dict[str, Any]] = None
+        self.state: str = "idle"  # idle | connecting | playing | paused | error
+        self.status_message: str = ""
+        self.error_until: float = 0.0
+        self.play_started_at: float = 0.0
+        self.playback_time: float = 0.0
+        self.audio_track_info: str = ""
+        self.play_seq: int = 0
+        self.ace_cmd_url: str = ""
+
+        self.acestream_ok: bool = False
+        self.acestream_version: str = ""
+        self.last_ace_check: float = 0.0
+        self.refreshing: bool = False
+        self.help_active: bool = False
+        self.last_help_check: float = 0.0
+
+        self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
+        self.monitor_thread.start()
+
+    # ---------- Canales y favoritos ----------
+    def load_favorites(self) -> None:
+        try:
+            if FAVORITES_PATH.exists():
+                data = json.loads(FAVORITES_PATH.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    self.favorites = [str(x) for x in data]
+        except Exception as exc:
+            log.warning("Error leyendo favoritos: %s", exc)
+
+    def save_favorites(self) -> None:
+        try:
+            FAVORITES_PATH.write_text(
+                json.dumps(self.favorites, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception as exc:
+            log.warning("Error guardando favoritos: %s", exc)
+
+    def toggle_favorite(self, channel_id: str) -> bool:
+        with self.lock:
+            if channel_id in self.favorites:
+                self.favorites.remove(channel_id)
+                is_fav = False
+            else:
+                self.favorites.append(channel_id)
+                is_fav = True
+            self.save_favorites()
+            return is_fav
+
+    def reload_channels_if_needed(self, force: bool = False) -> None:
+        try:
+            mtime = M3U_PATH.stat().st_mtime if M3U_PATH.exists() else 0.0
+        except OSError:
+            mtime = 0.0
+        with self.lock:
+            if force or mtime != self.m3u_mtime:
+                self.channels = parse_m3u(M3U_PATH)
+                self.m3u_mtime = mtime
+                log.info("Cargados %d canales desde %s", len(self.channels), M3U_PATH)
+
+    def get_groups(self) -> List[str]:
+        seen = []
+        seen_set = set()
+        for ch in self.channels:
+            g = ch["group"]
+            if g not in seen_set:
+                seen_set.add(g)
+                seen.append(g)
+        return seen
+
+    def find_channel(self, channel_id: Optional[str] = None, index: Optional[int] = None) -> Optional[Dict[str, Any]]:
+        self.reload_channels_if_needed()
+        with self.lock:
+            if channel_id:
+                for ch in self.channels:
+                    if ch["id"] == channel_id:
+                        return ch
+            if index is not None and 0 <= index < len(self.channels):
+                return self.channels[index]
+        return None
+
+    def get_siblings(self, ch: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        if not ch:
+            return []
+        key = ch.get("base_key", "")
+        if not key:
+            return []
+        siblings = [c for c in self.channels if c.get("base_key") == key]
+        return siblings if len(siblings) > 1 else []
+
+    # ---------- Control de volumen PipeWire / PulseAudio ----------
+    def get_volume(self) -> Dict[str, Any]:
+        vol = 75
+        muted = False
+        try:
+            out = subprocess.check_output(
+                ["pactl", "get-sink-volume", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+            m = re.search(r"(\d+)%", out)
+            if m:
+                vol = max(0, min(100, int(m.group(1))))
+            mout = subprocess.check_output(
+                ["pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+            muted = "yes" in mout.lower() or "sí" in mout.lower()
+        except Exception:
+            pass
+        return {"volume": vol, "muted": muted}
+
+    def set_volume(
+        self,
+        level: Optional[int] = None,
+        delta: Optional[int] = None,
+        mute: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        try:
+            if mute is not None:
+                subprocess.run(
+                    ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if mute else "0"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+            elif level is not None:
+                val = max(0, min(100, int(level)))
+                subprocess.run(
+                    ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+                subprocess.run(
+                    ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{val}%"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+            elif delta is not None:
+                cur = self.get_volume()["volume"]
+                val = max(0, min(100, cur + int(delta)))
+                subprocess.run(
+                    ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+                subprocess.run(
+                    ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{val}%"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+        except Exception as exc:
+            log.warning("Error ajustando volumen: %s", exc)
+
+        info = self.get_volume()
+        if self.state in ("playing", "paused"):
+            txt = "Silencio" if info["muted"] else f"Volumen: {info['volume']}%"
+            self.mpv_command(["show-text", txt, "2000"])
+        return info
+
+    # ---------- Control mpv por IPC ----------
+    def mpv_command(self, cmd: List[Any], timeout: float = 0.8) -> Optional[Dict[str, Any]]:
+        if not MPV_SOCK.exists():
+            return None
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect(str(MPV_SOCK))
+                payload = (json.dumps({"command": cmd}) + "\n").encode("utf-8")
+                sock.sendall(payload)
+                buf = b""
+                while b"\n" not in buf:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                for line in buf.decode("utf-8", errors="replace").splitlines():
+                    try:
+                        obj = json.loads(line)
+                        if "error" in obj:
+                            return obj
+                    except json.JSONDecodeError:
+                        continue
+        except Exception:
+            return None
+        return None
+
+    def _kill_mpv_locked(self) -> None:
+        proc = self.mpv_proc
+        self.mpv_proc = None
+        if proc is not None and proc.poll() is None:
+            try:
+                self.mpv_command(["quit"], timeout=0.4)
+                proc.wait(timeout=1.5)
+            except Exception:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=1.5)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+        try:
+            if MPV_SOCK.exists():
+                MPV_SOCK.unlink()
+        except OSError:
+            pass
+
+    def _stop_ace_session_locked(self) -> None:
+        cmd_url = self.ace_cmd_url
+        self.ace_cmd_url = ""
+        if cmd_url:
+            threading.Thread(
+                target=lambda u=cmd_url: self._silent_get(f"{u}?method=stop"),
+                daemon=True,
+            ).start()
+
+    @staticmethod
+    def _silent_get(url: str) -> None:
+        try:
+            urllib.request.urlopen(url, timeout=2).read()
+        except Exception:
+            pass
+
+    def _spawn_mpv_locked(self, ch: Dict[str, Any], stream_url: str) -> None:
+        env = os.environ.copy()
+        env.setdefault("DISPLAY", ":0.0")
+        cmd = [
+            "mpv",
+            "--fs",
+            "--ontop",
+            "--no-border",
+            "--no-terminal",
+            "--no-ytdl",
+            "--force-window=no",
+            "--hwdec=auto-safe",
+            "--cache=yes",
+            "--cache-secs=20",
+            "--demuxer-max-bytes=64MiB",
+            "--demuxer-max-back-bytes=16MiB",
+            "--network-timeout=25",
+            "--no-osc",
+            "--osd-level=1",
+            "--osd-font-size=34",
+            "--osd-duration=3000",
+            "--osd-color=#F4F4F5",
+            "--osd-border-color=#09090B",
+            "--osd-border-size=2.0",
+            "--cursor-autohide=always",
+            f"--force-media-title={ch['name']}",
+            f"--input-ipc-server={MPV_SOCK}",
+            stream_url,
+        ]
+        self.mpv_proc = subprocess.Popen(
+            cmd,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def _ace_prebuffer_worker(self, seq: int, ch: Dict[str, Any]) -> None:
+        ace_json_url = f"http://127.0.0.1:6878/ace/getstream?id={urllib.parse.quote(ch['id'])}&format=json"
+        try:
+            with urllib.request.urlopen(ace_json_url, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        except Exception:
+            with self.lock:
+                if self.play_seq != seq:
+                    return
+                self.status_message = "Abriendo stream directo..."
+                try:
+                    self._spawn_mpv_locked(ch, ch["url"])
+                except Exception as exc:
+                    self.state = "error"
+                    self.status_message = f"No se pudo abrir mpv: {exc}"
+                    self.error_until = time.time() + 10
+            return
+
+        res = data.get("response") or {}
+        playback_url = res.get("playback_url")
+        stat_url = res.get("stat_url")
+        cmd_url = res.get("command_url", "")
+        if not playback_url or not stat_url:
+            err = data.get("error") or "Ace Stream no devolvió URL de reproducción"
+            with self.lock:
+                if self.play_seq == seq:
+                    self.state = "error"
+                    self.status_message = f"{err}. Prueba otra opción."
+                    self.error_until = time.time() + 12
+            return
+
+        with self.lock:
+            if self.play_seq != seq:
+                if cmd_url:
+                    self._silent_get(f"{cmd_url}?method=stop")
+                return
+            self.ace_cmd_url = cmd_url
+
+        stalled_zero_secs = 0
+        deadline = time.time() + 45
+        while time.time() < deadline:
+            with self.lock:
+                if self.play_seq != seq:
+                    return
+            try:
+                with urllib.request.urlopen(stat_url, timeout=4) as sresp:
+                    st_data = json.loads(sresp.read().decode("utf-8", errors="replace")).get("response") or {}
+            except Exception:
+                time.sleep(1)
+                continue
+
+            status = str(st_data.get("status", ""))
+            progress = int(st_data.get("progress") or 0)
+            peers = int(st_data.get("peers") or 0)
+            speed_down = int(st_data.get("speed_down") or 0)
+            stream_status = int(st_data.get("stream_status") or 0)
+
+            with self.lock:
+                if self.play_seq != seq:
+                    return
+                if peers == 0 and speed_down == 0 and progress == 0:
+                    self.status_message = "Buscando señal... espera unos segundos"
+                else:
+                    self.status_message = f"Cargando canal: {progress}% ({peers} fuentes · {speed_down} KB/s)"
+
+            if status == "dl" or progress >= 100:
+                with self.lock:
+                    if self.play_seq != seq:
+                        return
+                    self.status_message = "¡Señal lista! Abriendo vídeo..."
+                    try:
+                        self._spawn_mpv_locked(ch, playback_url)
+                    except Exception as exc:
+                        self.state = "error"
+                        self.status_message = f"No se pudo abrir el reproductor: {exc}"
+                        self.error_until = time.time() + 10
+                return
+
+            if progress == 0 and speed_down == 0:
+                stalled_zero_secs += 1
+                if (
+                    stalled_zero_secs >= 10
+                    or (peers == 0 and stalled_zero_secs >= 8)
+                    or (stream_status == -1 and stalled_zero_secs >= 5)
+                ):
+                    with self.lock:
+                        if self.play_seq == seq:
+                            self._stop_ace_session_locked()
+                            self.state = "error"
+                            self.status_message = "Este enlace no responde (0%). Prueba otra opción."
+                            self.error_until = time.time() + 12
+                    return
+            else:
+                stalled_zero_secs = 0
+
+            time.sleep(1)
+
+        with self.lock:
+            if self.play_seq == seq:
+                self._stop_ace_session_locked()
+                self.state = "error"
+                self.status_message = "La señal tarda demasiado. Prueba otra opción."
+                self.error_until = time.time() + 12
+
+    def play(self, channel_id: Optional[str] = None, index: Optional[int] = None) -> Dict[str, Any]:
+        ch = self.find_channel(channel_id=channel_id, index=index)
+        if not ch:
+            return {"ok": False, "error": "Canal no encontrado"}
+
+        with self.lock:
+            self.play_seq += 1
+            seq = self.play_seq
+            self._kill_mpv_locked()
+            self._stop_ace_session_locked()
+            self.current_channel = ch
+            self.state = "connecting"
+            self.status_message = "Conectando con Ace Stream..."
+            self.error_until = 0.0
+            self.play_started_at = time.time()
+            self.playback_time = 0.0
+            self.audio_track_info = ""
+
+            log.info("Iniciando canal: %s (%s)", ch["name"], ch["id"])
+            threading.Thread(target=self._ace_prebuffer_worker, args=(seq, ch), daemon=True).start()
+
+        return {"ok": True, "channel": ch}
+
+    def stop(self) -> Dict[str, Any]:
+        with self.lock:
+            self.play_seq += 1
+            self._kill_mpv_locked()
+            self._stop_ace_session_locked()
+            self.current_channel = None
+            self.state = "idle"
+            self.status_message = ""
+            self.error_until = 0.0
+            self.playback_time = 0.0
+            self.audio_track_info = ""
+        return {"ok": True}
+
+    def toggle_pause(self) -> Dict[str, Any]:
+        with self.lock:
+            if self.state not in ("playing", "paused"):
+                return {"ok": False, "error": "No hay reproducción activa"}
+            res = self.mpv_command(["cycle", "pause"])
+            if res and res.get("error") == "success":
+                paused = self.mpv_command(["get_property", "pause"])
+                is_paused = bool(paused and paused.get("data"))
+                self.state = "paused" if is_paused else "playing"
+                self.mpv_command(["show-text", "Pausado" if is_paused else "En directo", "2000"])
+                return {"ok": True, "paused": is_paused}
+        return {"ok": False}
+
+    def cycle_audio(self) -> Dict[str, Any]:
+        with self.lock:
+            if self.state not in ("playing", "paused"):
+                return {"ok": False}
+            self.mpv_command(["cycle", "audio"])
+            aid = self.mpv_command(["get_property", "aid"])
+            label = f"Pista de audio #{aid.get('data')}" if aid and aid.get("data") else "Audio cambiado"
+            self.audio_track_info = label
+            self.mpv_command(["show-text", label, "2500"])
+            return {"ok": True, "audio": label}
+
+    def zap(self, direction: int) -> Dict[str, Any]:
+        self.reload_channels_if_needed()
+        with self.lock:
+            if not self.channels:
+                return {"ok": False, "error": "Sin canales"}
+            if self.current_channel is None:
+                target_idx = 0
+            else:
+                target_idx = (self.current_channel["index"] + direction) % len(self.channels)
+        return self.play(index=target_idx)
+
+    def refresh_channels_remote(self) -> Dict[str, Any]:
+        with self.lock:
+            if self.refreshing:
+                return {"ok": True, "message": "Actualización ya en curso"}
+            self.refreshing = True
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(UPDATER_SCRIPT), "--no-reload"],
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+            self.reload_channels_if_needed(force=True)
+            if proc.returncode == 0:
+                return {"ok": True, "count": len(self.channels)}
+            return {"ok": False, "error": proc.stderr.strip() or "Error actualizando canales"}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+        finally:
+            with self.lock:
+                self.refreshing = False
+
+    def _check_acestream(self) -> None:
+        now = time.time()
+        if now - self.last_ace_check < 10:
+            return
+        self.last_ace_check = now
+        try:
+            with urllib.request.urlopen(ACESTREAM_API, timeout=2) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                res = data.get("result") or {}
+                self.acestream_ok = bool(res.get("version"))
+                self.acestream_version = str(res.get("version", ""))
+        except Exception:
+            self.acestream_ok = False
+            self.acestream_version = ""
+
+    def _monitor_loop(self) -> None:
+        while True:
+            time.sleep(0.8)
+            self._check_acestream()
+            with self.lock:
+                if self.state == "error" and self.error_until and time.time() > self.error_until:
+                    self.state = "idle"
+                    self.current_channel = None
+                    self.status_message = ""
+                    self.error_until = 0.0
+                    continue
+
+                proc = self.mpv_proc
+                if proc is None:
+                    continue
+
+                rc = proc.poll()
+                if rc is not None:
+                    # mpv terminó inesperadamente o por error de señal
+                    self.mpv_proc = None
+                    try:
+                        if MPV_SOCK.exists():
+                            MPV_SOCK.unlink()
+                    except OSError:
+                        pass
+                    if self.state in ("connecting", "playing", "paused"):
+                        ch_name = self.current_channel["name"] if self.current_channel else "el canal"
+                        if self.state == "connecting":
+                            self.state = "error"
+                            self.status_message = (
+                                f"No se pudo conectar con {ch_name}. Prueba otra opción desde tu móvil."
+                            )
+                            self.error_until = time.time() + 12
+                        else:
+                            # Si el usuario cerró mpv con Esc/q o el stream se cortó
+                            self.state = "idle"
+                            self.current_channel = None
+                            self.status_message = ""
+                    continue
+
+                # Consultar estado por IPC de mpv
+                pt = self.mpv_command(["get_property", "playback-time"], timeout=0.4)
+                paused = self.mpv_command(["get_property", "pause"], timeout=0.4)
+                idle = self.mpv_command(["get_property", "core-idle"], timeout=0.4)
+                if pt and pt.get("error") == "success" and pt.get("data") is not None:
+                    self.playback_time = float(pt["data"])
+                    is_paused = bool(paused and paused.get("data"))
+                    if is_paused:
+                        self.state = "paused"
+                        self.status_message = "En pausa"
+                    else:
+                        if self.state == "connecting" and self.current_channel:
+                            self.mpv_command(
+                                ["show-text", self.current_channel["name"], "3500"], timeout=0.4
+                            )
+                        self.state = "playing"
+                        self.status_message = "En directo"
+                elif self.state == "connecting":
+                    elapsed = int(time.time() - self.play_started_at)
+                    if idle and idle.get("data") is False:
+                        self.state = "playing"
+                        self.status_message = "En directo"
+                    elif elapsed >= 4:
+                        self.status_message = f"Buscando pares en Ace Stream ({elapsed}s)..."
+
+    def _check_help_daemon(self, force: bool = False) -> None:
+        now = time.time()
+        if not force and now - self.last_help_check < 15:
+            return
+        self.last_help_check = now
+        try:
+            res = subprocess.run(
+                ["systemctl", "--user", "is-active", "antigravity-cli-daemon.service"],
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
+            self.help_active = res.returncode == 0 and res.stdout.strip() == "active"
+        except Exception:
+            self.help_active = False
+
+    def start_remote_help(self) -> Dict[str, Any]:
+        if not AGY_BIN.exists():
+            return {"ok": False, "error": "No se encontró Antigravity CLI (agy)"}
+        try:
+            proc = subprocess.run(
+                [str(AGY_BIN), "remote-control", "start", "--name", "deco-tv", "--session"],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self._check_help_daemon(force=True)
+            if proc.returncode == 0 or self.help_active:
+                log.info("Asistencia remota Antigravity (deco-tv) activada desde el móvil.")
+                return {
+                    "ok": True,
+                    "active": True,
+                    "instance": "deco-tv",
+                    "message": "Asistencia remota activada (deco-tv)",
+                }
+            err = (proc.stderr or proc.stdout or "").strip()
+            return {"ok": False, "error": err or "No se pudo iniciar remote-control"}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def stop_remote_help(self) -> Dict[str, Any]:
+        if not AGY_BIN.exists():
+            return {"ok": False, "error": "No se encontró Antigravity CLI (agy)"}
+        try:
+            proc = subprocess.run(
+                [str(AGY_BIN), "remote-control", "stop"],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self._check_help_daemon(force=True)
+            if proc.returncode == 0 or not self.help_active:
+                log.info("Asistencia remota Antigravity desactivada desde el móvil.")
+                return {
+                    "ok": True,
+                    "active": False,
+                    "message": "Asistencia remota desactivada",
+                }
+            err = (proc.stderr or proc.stdout or "").strip()
+            return {"ok": False, "error": err or "No se pudo detener remote-control"}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def toggle_remote_help(self, action: Optional[str] = None) -> Dict[str, Any]:
+        self._check_help_daemon(force=True)
+        if action == "start":
+            return self.start_remote_help()
+        if action == "stop":
+            return self.stop_remote_help()
+        return self.stop_remote_help() if self.help_active else self.start_remote_help()
+
+    def poweroff_system(self) -> Dict[str, Any]:
+        self.stop()
+        log.info("Apagado del sistema solicitado desde el mando móvil.")
+
+        def _do_poweroff() -> None:
+            time.sleep(0.6)
+            env = os.environ.copy()
+            env.setdefault("DISPLAY", ":0.0")
+            try:
+                res = subprocess.run(
+                    ["xfce4-session-logout", "--halt", "--fast"],
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                )
+                if res.returncode == 0:
+                    return
+            except Exception:
+                pass
+            try:
+                subprocess.run(
+                    [
+                        "dbus-send",
+                        "--system",
+                        "--print-reply",
+                        "--dest=org.freedesktop.login1",
+                        "/org/freedesktop/login1",
+                        "org.freedesktop.login1.Manager.PowerOff",
+                        "boolean:true",
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                )
+            except Exception as exc:
+                log.error("Error apagando el equipo: %s", exc)
+
+        threading.Thread(target=_do_poweroff, daemon=True).start()
+        return {"ok": True, "message": "Apagando el Deco TV..."}
+
+    def get_status(self) -> Dict[str, Any]:
+        self.reload_channels_if_needed()
+        self._check_acestream()
+        self._check_help_daemon()
+        vol = self.get_volume()
+        with self.lock:
+            siblings = self.get_siblings(self.current_channel)
+            return {
+                "state": self.state,
+                "message": self.status_message,
+                "channel": self.current_channel,
+                "siblings": [
+                    {"id": s["id"], "name": s["name"], "index": s["index"]}
+                    for s in siblings
+                ],
+                "volume": vol["volume"],
+                "muted": vol["muted"],
+                "acestream_ok": self.acestream_ok,
+                "acestream_version": self.acestream_version,
+                "channel_count": len(self.channels),
+                "favorites": list(self.favorites),
+                "playback_time": int(self.playback_time),
+                "refreshing": self.refreshing,
+                "help_active": self.help_active,
+                "local_ip": get_local_ip(),
+                "port": PORT,
+            }
+
+
+controller = IPTVController()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        # Silenciar logs de polling frecuente para no escribir en disco
+        if args and isinstance(args[0], str) and "/api/status" in args[0]:
+            return
+        log.info("%s - %s", self.address_string(), fmt % args)
+
+    def _send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_json(self, obj: Any, status: int = 200) -> None:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(raw, "application/json; charset=utf-8", status=status)
+
+    def _send_file(self, path: Path, content_type: str) -> None:
+        if not path.exists():
+            self._send_bytes(b"Not found", "text/plain", status=404)
+            return
+        self._send_bytes(path.read_bytes(), content_type)
+
+    def _read_json(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(min(length, 65536))
+        try:
+            data = json.loads(raw.decode("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path in ("/", "/index.html", "/remote"):
+            self._send_file(STATIC_DIR / "remote.html", "text/html; charset=utf-8")
+        elif path in ("/tv", "/tv.html"):
+            self._send_file(STATIC_DIR / "tv.html", "text/html; charset=utf-8")
+        elif path == "/manifest.json":
+            manifest = {
+                "name": "Mi Deco IPTV",
+                "short_name": "Deco TV",
+                "start_url": "/",
+                "display": "standalone",
+                "background_color": "#09090b",
+                "theme_color": "#09090b",
+                "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}],
+            }
+            self._send_json(manifest)
+        elif path == "/icon.svg":
+            svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+                '<rect width="128" height="128" rx="28" fill="#09090b"/>'
+                '<rect x="18" y="28" width="92" height="62" rx="12" fill="none" stroke="#3b82f6" stroke-width="8"/>'
+                '<polygon points="55,46 55,72 79,59" fill="#f4f4f5"/>'
+                '<line x1="42" y1="104" x2="86" y2="104" stroke="#3b82f6" stroke-width="8" stroke-linecap="round"/>'
+                "</svg>"
+            ).encode("utf-8")
+            self._send_bytes(svg, "image/svg+xml")
+        elif path == "/api/qr.svg":
+            remote_url = f"http://{get_local_ip()}:{PORT}"
+            qr = qrcode.QRCode(border=2, box_size=10)
+            qr.add_data(remote_url)
+            qr.make(fit=True)
+            img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+            svg_bytes = img.to_string(encoding="utf-8")
+            self._send_bytes(svg_bytes, "image/svg+xml")
+        elif path == "/api/status":
+            self._send_json(controller.get_status())
+        elif path == "/api/channels":
+            controller.reload_channels_if_needed()
+            with controller.lock:
+                self._send_json(
+                    {
+                        "channels": controller.channels,
+                        "groups": controller.get_groups(),
+                        "favorites": list(controller.favorites),
+                        "updated_at": int(controller.m3u_mtime),
+                    }
+                )
+        else:
+            self._send_bytes(b"Not Found", "text/plain", status=HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        body = self._read_json()
+
+        if path == "/api/play":
+            res = controller.play(channel_id=body.get("id"), index=body.get("index"))
+            self._send_json(res, status=200 if res.get("ok") else 400)
+        elif path == "/api/stop":
+            self._send_json(controller.stop())
+        elif path == "/api/pause":
+            self._send_json(controller.toggle_pause())
+        elif path == "/api/audio":
+            self._send_json(controller.cycle_audio())
+        elif path == "/api/zap":
+            direction = int(body.get("dir", 1))
+            self._send_json(controller.zap(1 if direction >= 0 else -1))
+        elif path == "/api/volume":
+            res = controller.set_volume(
+                level=body.get("level"),
+                delta=body.get("delta"),
+                mute=body.get("mute"),
+            )
+            self._send_json({"ok": True, **res})
+        elif path == "/api/favorite":
+            cid = str(body.get("id", ""))
+            if not cid:
+                self._send_json({"ok": False, "error": "Falta id"}, status=400)
+                return
+            is_fav = controller.toggle_favorite(cid)
+            self._send_json({"ok": True, "favorite": is_fav, "favorites": list(controller.favorites)})
+        elif path == "/api/refresh":
+            self._send_json(controller.refresh_channels_remote())
+        elif path == "/api/help":
+            res = controller.toggle_remote_help(action=body.get("action"))
+            self._send_json(res, status=200 if res.get("ok") else 500)
+        elif path == "/api/poweroff":
+            self._send_json(controller.poweroff_system())
+        else:
+            self._send_json({"ok": False, "error": "Endpoint no encontrado"}, status=404)
+
+
+def main() -> None:
+    STATIC_DIR.mkdir(parents=True, exist_ok=True)
+    ThreadingHTTPServer.allow_reuse_address = True
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    log.info("Servidor IPTV Deco escuchando en http://0.0.0.0:%d (LAN: http://%s:%d)", PORT, get_local_ip(), PORT)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        controller.stop()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

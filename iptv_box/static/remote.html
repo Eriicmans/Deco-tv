@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Deco TV">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <title>Deco TV · Mando</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #131317;
+      --surface-2: #1c1c22;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: none;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 190px;
+    }
+
+    /* Sticky Header */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 10px rgba(34, 197, 94, 0.6); }
+    .dot.bad { background: var(--red); }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .icon-btn:active { transform: scale(0.92); background: var(--surface-2); }
+    .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
+    .icon-btn.power {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.10);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .help-btn {
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .help-btn:active { transform: scale(0.94); }
+    .help-btn .help-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+      flex-shrink: 0;
+    }
+    .help-btn.active {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+    .help-btn.active .help-dot {
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+
+    /* Search */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .search-wrap svg.search-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 17px;
+      height: 17px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      padding: 0 38px 0 40px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-input::placeholder { color: #71717a; }
+
+    .clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .clear-btn.visible { display: flex; }
+
+    /* Category chips */
+    .chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 2px 0 4px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .chip.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Channel list */
+    .list {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .channel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .channel:active { transform: scale(0.985); background: var(--surface-2); }
+    .channel.active {
+      border-color: var(--accent);
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.14), rgba(19, 19, 23, 0.96));
+    }
+
+    .logo-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #1b1b22;
+      border: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .logo-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 4px;
+    }
+
+    .ch-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .ch-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .ch-sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+    }
+    .live-badge.connecting { background: var(--amber); color: #09090b; }
+
+    .fav-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      color: #52525b;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .fav-btn.is-fav { color: #facc15; }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 48px 20px;
+      font-size: 14px;
+    }
+
+    /* Bottom Dock (Now Playing + Controls) */
+    .dock {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 640px;
+      z-index: 30;
+      background: rgba(16, 16, 20, 0.94);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+      padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
+      box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.55);
+    }
+
+    .now-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 10px;
+    }
+
+    .now-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .now-logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+
+    .now-text { flex: 1; min-width: 0; }
+    .now-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .now-status {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .now-status.error { color: #fca5a5; }
+    .now-status.live { color: #86efac; }
+    .now-status.connecting { color: #fde68a; }
+
+    /* Sibling options switcher */
+    .siblings {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .siblings::-webkit-scrollbar { display: none; }
+    .siblings:empty { display: none; }
+
+    .sib-pill {
+      flex: 0 0 auto;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .sib-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    /* Playback buttons */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-btn {
+      height: 40px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .ctrl-btn:active { transform: scale(0.94); background: #272730; }
+    .ctrl-btn.stop { color: #fca5a5; border-color: rgba(239, 68, 68, 0.25); }
+    .ctrl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Volume row */
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .vol-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    input[type="range"].vol-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .vol-val {
+      font-size: 12px;
+      color: var(--muted);
+      width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #27272a;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 50;
+      transition: transform 0.25s ease;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <div class="app">
+    <header class="header">
+      <div class="top-row">
+        <div class="brand">
+          <span id="aceDot" class="dot"></span>
+          <span>Deco TV</span>
+        </div>
+        <div class="header-meta">
+          <span id="countPill" class="count-pill">-- canales</span>
+          <button id="helpBtn" class="help-btn" title="Activar o desactivar ayuda remota (Antigravity)" aria-label="Ayuda remota">
+            <span class="help-dot"></span>
+            <span id="helpLabel">Ayuda OFF</span>
+          </button>
+          <button id="refreshBtn" class="icon-btn" title="Actualizar canales" aria-label="Actualizar canales">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </button>
+          <button id="powerBtn" class="icon-btn power" title="Apagar portátil" aria-label="Apagar portátil">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v10"/>
+              <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="searchInput" class="search-input" type="search" placeholder="Buscar canal (LaLiga, DAZN, F1, TDT...)" autocomplete="off">
+        <button id="clearSearch" class="clear-btn" aria-label="Limpiar búsqueda">&times;</button>
+      </div>
+
+      <div id="chips" class="chips"></div>
+    </header>
+
+    <main id="channelList" class="list">
+      <div class="empty">Cargando canales...</div>
+    </main>
+  </div>
+
+  <section class="dock">
+    <div class="now-row">
+      <div id="nowLogo" class="now-logo">TV</div>
+      <div class="now-text">
+        <div id="nowTitle" class="now-title">En espera</div>
+        <div id="nowStatus" class="now-status">Toca un canal para enviarlo a la tele</div>
+      </div>
+    </div>
+
+    <div id="siblings" class="siblings"></div>
+
+    <div class="controls">
+      <button class="ctrl-btn" onclick="zap(-1)" title="Canal anterior">CH −</button>
+      <button id="pauseBtn" class="ctrl-btn primary" onclick="togglePause()" title="Pausar / Reanudar">Pausa</button>
+      <button class="ctrl-btn stop" onclick="stopPlay()" title="Detener">Stop</button>
+      <button class="ctrl-btn" onclick="cycleAudio()" title="Cambiar pista de audio">Audio</button>
+      <button class="ctrl-btn" onclick="zap(1)" title="Siguiente canal">CH +</button>
+    </div>
+
+    <div class="vol-row">
+      <button id="muteBtn" class="vol-btn" onclick="toggleMute()" title="Silenciar">🔊</button>
+      <input id="volSlider" class="vol-slider" type="range" min="0" max="100" value="75">
+      <span id="volVal" class="vol-val">75%</span>
+    </div>
+  </section>
+
+  <script>
+    let allChannels = [];
+    let allGroups = [];
+    let favorites = new Set();
+    let activeGroup = "__ALL__";
+    let searchQuery = "";
+    let currentStatus = null;
+    let isDraggingVol = false;
+
+    const elList = document.getElementById("channelList");
+    const elChips = document.getElementById("chips");
+    const elSearch = document.getElementById("searchInput");
+    const elClear = document.getElementById("clearSearch");
+    const elVolSlider = document.getElementById("volSlider");
+    const elVolVal = document.getElementById("volVal");
+    const elMuteBtn = document.getElementById("muteBtn");
+    const elRefresh = document.getElementById("refreshBtn");
+    const elHelpBtn = document.getElementById("helpBtn");
+    const elHelpLabel = document.getElementById("helpLabel");
+    const elPowerBtn = document.getElementById("powerBtn");
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      return res.json();
+    }
+
+    function initials(name) {
+      return (name || "TV").replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 3).toUpperCase() || "TV";
+    }
+
+    function renderChips() {
+      const items = [
+        { id: "__FAV__", label: "★ Favoritos" },
+        { id: "__ALL__", label: "Todos" },
+        ...allGroups.map(g => ({ id: g, label: g }))
+      ];
+      elChips.innerHTML = items.map(it =>
+        `<button class="chip ${activeGroup === it.id ? "active" : ""}" data-g="${escapeHtml(it.id)}">${escapeHtml(it.label)}</button>`
+      ).join("");
+      elChips.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => {
+          activeGroup = btn.dataset.g;
+          renderChips();
+          renderList();
+        };
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function renderList() {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = allChannels.filter(ch => {
+        if (activeGroup === "__FAV__" && !favorites.has(ch.id)) return false;
+        if (activeGroup !== "__ALL__" && activeGroup !== "__FAV__" && ch.group !== activeGroup) return false;
+        if (q && !ch.name.toLowerCase().includes(q) && !ch.group.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        elList.innerHTML = `<div class="empty">${
+          activeGroup === "__FAV__"
+            ? "Aún no tienes favoritos. Pulsa ★ en cualquier canal."
+            : "No se encontraron canales con ese filtro."
+        }</div>`;
+        return;
+      }
+
+      const activeId = currentStatus && currentStatus.channel ? currentStatus.channel.id : null;
+      const st = currentStatus ? currentStatus.state : "idle";
+
+      elList.innerHTML = filtered.map(ch => {
+        const isActive = activeId === ch.id && st !== "idle" && st !== "error";
+        const isFav = favorites.has(ch.id);
+        const badge = isActive
+          ? (st === "connecting"
+              ? '<span class="live-badge connecting">Conectando</span>'
+              : '<span class="live-badge">En directo</span>')
+          : "";
+        const logoHtml = ch.logo
+          ? `<img src="${escapeHtml(ch.logo)}" loading="lazy" alt="" onerror="this.remove()">`
+          : escapeHtml(initials(ch.name));
+
+        return `
+          <div class="channel ${isActive ? "active" : ""}" onclick="playChannel('${escapeHtml(ch.id)}')">
+            <div class="logo-box">${logoHtml}</div>
+            <div class="ch-info">
+              <div class="ch-name">${escapeHtml(ch.name)}</div>
+              <div class="ch-sub"><span>${escapeHtml(ch.group)}</span>${badge}</div>
+            </div>
+            <button class="fav-btn ${isFav ? "is-fav" : ""}" onclick="event.stopPropagation(); toggleFav('${escapeHtml(ch.id)}')" aria-label="Favorito">
+              ${isFav ? "★" : "☆"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderStatus(st) {
+      currentStatus = st;
+      const dot = document.getElementById("aceDot");
+      dot.className = "dot " + (st.acestream_ok ? "ok" : "bad");
+      document.getElementById("countPill").textContent = `${st.channel_count} canales`;
+
+      if (st.favorites) {
+        favorites = new Set(st.favorites);
+      }
+
+      const nowLogo = document.getElementById("nowLogo");
+      const nowTitle = document.getElementById("nowTitle");
+      const nowStatus = document.getElementById("nowStatus");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const sibWrap = document.getElementById("siblings");
+
+      if (st.channel && st.state !== "idle") {
+        nowTitle.textContent = st.channel.name;
+        nowLogo.innerHTML = st.channel.logo
+          ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
+          : escapeHtml(initials(st.channel.name));
+        nowStatus.textContent = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
+        nowStatus.className = "now-status " + (
+          st.state === "error" ? "error" : st.state === "connecting" ? "connecting" : "live"
+        );
+        pauseBtn.textContent = st.state === "paused" ? "Seguir" : "Pausa";
+
+        if (st.siblings && st.siblings.length > 1) {
+          sibWrap.innerHTML = st.siblings.map((s, idx) => {
+            const labelMatch = s.name.match(/(opci[oó]n\s*\d+|1080p|720p|\*+)/i);
+            const shortLabel = labelMatch ? labelMatch[0].toUpperCase() : `Señal ${idx + 1}`;
+            const cur = s.id === st.channel.id;
+            return `<button class="sib-pill ${cur ? "active" : ""}" onclick="playChannel('${escapeHtml(s.id)}')">${escapeHtml(shortLabel)}</button>`;
+          }).join("");
+        } else {
+          sibWrap.innerHTML = "";
+        }
+      } else {
+        nowLogo.textContent = "TV";
+        nowTitle.textContent = "En espera";
+        nowStatus.textContent = st.acestream_ok
+          ? "Toca un canal para lanzarlo en la tele"
+          : "Motor Ace Stream no responde";
+        nowStatus.className = "now-status " + (st.acestream_ok ? "" : "error");
+        pauseBtn.textContent = "Pausa";
+        sibWrap.innerHTML = "";
+      }
+
+      if (!isDraggingVol) {
+        elVolSlider.value = st.volume;
+        elVolVal.textContent = `${st.volume}%`;
+      }
+      elMuteBtn.textContent = st.muted ? "🔇" : "🔊";
+      elRefresh.classList.toggle("spinning", Boolean(st.refreshing));
+      elHelpBtn.classList.toggle("active", Boolean(st.help_active));
+      elHelpLabel.textContent = st.help_active ? "Ayuda ON" : "Ayuda OFF";
+    }
+
+    async function loadChannels() {
+      const data = await api("/api/channels");
+      allChannels = data.channels || [];
+      allGroups = data.groups || [];
+      favorites = new Set(data.favorites || []);
+      renderChips();
+      renderList();
+    }
+
+    async function pollStatus() {
+      try {
+        const prevId = currentStatus && currentStatus.channel ? currentStatus.channel.id : null;
+        const prevState = currentStatus ? currentStatus.state : null;
+        const st = await api("/api/status");
+        renderStatus(st);
+        const nextId = st.channel ? st.channel.id : null;
+        if (prevId !== nextId || prevState !== st.state) {
+          renderList();
+        }
+      } catch (_) {}
+    }
+
+    async function playChannel(id) {
+      showToast("Enviando canal a la tele...");
+      await api("/api/play", "POST", { id });
+      await pollStatus();
+      renderList();
+    }
+
+    async function stopPlay() {
+      await api("/api/stop", "POST", {});
+      await pollStatus();
+      renderList();
+    }
+
+    async function togglePause() {
+      await api("/api/pause", "POST", {});
+      await pollStatus();
+    }
+
+    async function cycleAudio() {
+      const r = await api("/api/audio", "POST", {});
+      if (r.audio) showToast(r.audio);
+    }
+
+    async function zap(dir) {
+      await api("/api/zap", "POST", { dir });
+      await pollStatus();
+      renderList();
+    }
+
+    async function toggleFav(id) {
+      const res = await api("/api/favorite", "POST", { id });
+      if (res.favorites) favorites = new Set(res.favorites);
+      renderList();
+    }
+
+    async function toggleMute() {
+      const next = !(currentStatus && currentStatus.muted);
+      await api("/api/volume", "POST", { mute: next });
+      await pollStatus();
+    }
+
+    elVolSlider.addEventListener("input", () => {
+      isDraggingVol = true;
+      elVolVal.textContent = `${elVolSlider.value}%`;
+    });
+    elVolSlider.addEventListener("change", async () => {
+      isDraggingVol = false;
+      await api("/api/volume", "POST", { level: Number(elVolSlider.value) });
+      await pollStatus();
+    });
+
+    elSearch.addEventListener("input", () => {
+      searchQuery = elSearch.value;
+      elClear.classList.toggle("visible", searchQuery.length > 0);
+      renderList();
+    });
+    elClear.addEventListener("click", () => {
+      elSearch.value = "";
+      searchQuery = "";
+      elClear.classList.remove("visible");
+      renderList();
+      elSearch.focus();
+    });
+
+    elRefresh.addEventListener("click", async () => {
+      elRefresh.classList.add("spinning");
+      showToast("Actualizando lista desde markellinks.app...");
+      const res = await api("/api/refresh", "POST", {});
+      elRefresh.classList.remove("spinning");
+      if (res.ok) {
+        await loadChannels();
+        showToast(`Lista actualizada (${res.count || allChannels.length} canales)`);
+      } else {
+        showToast("Error actualizando canales");
+      }
+    });
+
+    elHelpBtn.addEventListener("click", async () => {
+      const isOn = Boolean(currentStatus && currentStatus.help_active);
+      const msg = isOn
+        ? "¿Desactivar la asistencia remota (Ayuda OFF) para ahorrar recursos?"
+        : "¿Activar la asistencia remota (Ayuda ON) para poder arreglar el Deco TV desde fuera?";
+      if (!confirm(msg)) {
+        return;
+      }
+      elHelpLabel.textContent = isOn ? "Cerrando..." : "Activando...";
+      try {
+        const res = await api("/api/help", "POST", { action: isOn ? "stop" : "start" });
+        if (res.ok) {
+          showToast(res.active ? "Ayuda remota activada (deco-tv)" : "Ayuda remota desactivada");
+        } else {
+          showToast(res.error || "No se pudo cambiar el estado de ayuda");
+        }
+      } catch (_) {
+        showToast("Error al cambiar el estado de ayuda remota");
+      }
+      await pollStatus();
+    });
+
+    elPowerBtn.addEventListener("click", async () => {
+      if (!confirm("¿Seguro que quieres apagar el portátil (Deco TV)? Para volver a encenderlo tendrás que pulsar su botón físico.")) {
+        return;
+      }
+      showToast("Apagando el Deco TV...");
+      try {
+        await api("/api/poweroff", "POST", {});
+      } catch (_) {}
+    });
+
+    (async () => {
+      await loadChannels();
+      await pollStatus();
+      setInterval(pollStatus, 1500);
+    })();
+  </script>
+</body>
+</html>

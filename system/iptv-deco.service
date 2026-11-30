@@ -1,0 +1,14 @@
+[Unit]
+Description=Servidor Deco IPTV (mpv + mando web)
+After=graphical-session.target pipewire-pulse.service
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0.0
+Environment=XAUTHORITY=/home/ericm/.Xauthority
+ExecStart=/usr/bin/python3 /home/ericm/iptv_box/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

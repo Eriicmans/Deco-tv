@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deco TV</title>
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: rgba(255, 255, 255, 0.045);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 0%, #111827 0%, #050507 62%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 44px 64px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 16px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 12px rgba(34, 197, 94, 0.7); }
+    .dot.bad { background: var(--red); }
+
+    .clock-wrap {
+      text-align: right;
+    }
+    .clock {
+      font-size: 38px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .date {
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: 6px;
+      text-transform: capitalize;
+    }
+
+    /* Center views */
+    .center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .view { display: none; width: 100%; }
+    .view.active { display: flex; flex-direction: column; align-items: center; }
+
+    /* Idle view */
+    .hero-card {
+      text-align: center;
+      padding: 40px 56px;
+      border-radius: 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      max-width: 680px;
+      width: 100%;
+    }
+
+    .hero-label {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-size: 32px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 26px;
+    }
+
+    .qr-wrap {
+      display: inline-flex;
+      padding: 16px;
+      border-radius: 22px;
+      background: #ffffff;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .qr-wrap img {
+      width: 220px;
+      height: 220px;
+      display: block;
+    }
+
+    .url-sub {
+      margin-top: 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px;
+      color: #93c5fd;
+      letter-spacing: 0.02em;
+    }
+
+    .hero-sub {
+      margin-top: 8px;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    /* Connecting / Error card */
+    .focus-card {
+      text-align: center;
+      padding: 48px 60px;
+      border-radius: 28px;
+      background: rgba(15, 17, 23, 0.88);
+      border: 1px solid var(--border);
+      max-width: 680px;
+      width: 100%;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .focus-logo {
+      width: 120px;
+      height: 120px;
+      margin: 0 auto 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .focus-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 14px;
+    }
+
+    .focus-group {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .focus-name {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 24px;
+    }
+
+    .loader-track {
+      width: 280px;
+      height: 5px;
+      margin: 0 auto 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      position: relative;
+    }
+    .loader-bar {
+      position: absolute;
+      left: -40%;
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--accent), #60a5fa, transparent);
+      animation: slide 1.3s ease-in-out infinite;
+    }
+    @keyframes slide {
+      0% { left: -45%; }
+      100% { left: 105%; }
+    }
+
+    .focus-msg {
+      font-size: 18px;
+      color: var(--muted);
+    }
+    .focus-msg.error { color: #fca5a5; }
+
+    /* Quick channels footer */
+    .quick-strip {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .quick-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      min-width: 200px;
+      max-width: 250px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .quick-card:hover, .quick-card.selected {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      background: rgba(59, 130, 246, 0.12);
+    }
+    .quick-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .quick-logo img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+    .quick-name {
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="14" rx="3"/>
+            <polygon points="10,8.5 10,13.5 15,11" fill="#f4f4f5" stroke="none"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+          </svg>
+        </div>
+        <span class="brand-name">Deco TV</span>
+      </div>
+
+      <div class="status-pill">
+        <span id="aceDot" class="dot"></span>
+        <span id="aceText">Comprobando motor...</span>
+      </div>
+
+      <div class="clock-wrap">
+        <div id="clock" class="clock">--:--</div>
+        <div id="date" class="date"></div>
+      </div>
+    </header>
+
+    <main class="center">
+      <!-- Vista en espera -->
+      <div id="viewIdle" class="view active">
+        <div class="hero-card">
+          <div class="hero-label">Mando en tu móvil</div>
+          <h1 class="hero-title">Escanea con la cámara para elegir canal</h1>
+          <div class="qr-wrap">
+            <img id="qrImg" src="/api/qr.svg" alt="Código QR del mando IPTV">
+          </div>
+          <div id="remoteUrl" class="url-sub">http://192.168.0.27:8080</div>
+          <div class="hero-sub">Conecta tu teléfono al mismo Wi-Fi y apunta al código QR</div>
+        </div>
+      </div>
+
+      <!-- Vista conectando / reproduciendo -->
+      <div id="viewFocus" class="view">
+        <div class="focus-card">
+          <div id="focusLogo" class="focus-logo">TV</div>
+          <div id="focusGroup" class="focus-group">IPTV</div>
+          <h2 id="focusName" class="focus-name">Canal</h2>
+          <div id="loaderTrack" class="loader-track"><div class="loader-bar"></div></div>
+          <div id="focusMsg" class="focus-msg">Conectando con Ace Stream...</div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="quickStrip" class="quick-strip"></footer>
+  </div>
+
+  <script>
+    let quickChannels = [];
+    let selectedIdx = -1;
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock").textContent = now.toLocaleTimeString("es-ES", {
+        hour: "2-digit", minute: "2-digit"
+      });
+      document.getElementById("date").textContent = now.toLocaleDateString("es-ES", {
+        weekday: "long", day: "numeric", month: "long"
+      });
+    }
+
+    function renderQuick() {
+      const strip = document.getElementById("quickStrip");
+      strip.innerHTML = quickChannels.map((ch, i) => `
+        <div class="quick-card ${i === selectedIdx ? "selected" : ""}" onclick="playById('${escapeHtml(ch.id)}')">
+          <div class="quick-logo">${ch.logo ? `<img src="${escapeHtml(ch.logo)}" alt="" onerror="this.remove()">` : "TV"}</div>
+          <div class="quick-name">${escapeHtml(ch.name)}</div>
+        </div>
+      `).join("");
+    }
+
+    async function playById(id) {
+      await fetch("/api/play", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      poll();
+    }
+
+    async function loadQuick() {
+      try {
+        const data = await (await fetch("/api/channels")).json();
+        const favs = new Set(data.favorites || []);
+        const channels = data.channels || [];
+        const favList = channels.filter(c => favs.has(c.id));
+        if (favList.length) {
+          quickChannels = favList.slice(0, 6);
+        } else {
+          // Mostrar 1 canal representativo por categoría principal
+          const seen = new Set();
+          quickChannels = [];
+          for (const ch of channels) {
+            if (!seen.has(ch.group)) {
+              seen.add(ch.group);
+              quickChannels.push(ch);
+              if (quickChannels.length >= 6) break;
+            }
+          }
+        }
+        renderQuick();
+      } catch (_) {}
+    }
+
+    async function poll() {
+      try {
+        const st = await (await fetch("/api/status")).json();
+        const dot = document.getElementById("aceDot");
+        const aceText = document.getElementById("aceText");
+        dot.className = "dot " + (st.acestream_ok ? "ok" : "bad");
+        aceText.textContent = st.acestream_ok
+          ? `Ace Stream listo · ${st.channel_count} canales`
+          : "Ace Stream desconectado";
+
+        if (st.local_ip) {
+          document.getElementById("remoteUrl").textContent = `http://${st.local_ip}:${st.port}`;
+        }
+
+        const viewIdle = document.getElementById("viewIdle");
+        const viewFocus = document.getElementById("viewFocus");
+        const loader = document.getElementById("loaderTrack");
+        const msg = document.getElementById("focusMsg");
+
+        if (st.state === "idle" || !st.channel) {
+          viewIdle.classList.add("active");
+          viewFocus.classList.remove("active");
+          document.getElementById("quickStrip").style.visibility = "visible";
+        } else {
+          viewIdle.classList.remove("active");
+          viewFocus.classList.add("active");
+          document.getElementById("quickStrip").style.visibility = "hidden";
+
+          const logoEl = document.getElementById("focusLogo");
+          logoEl.innerHTML = st.channel.logo
+            ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
+            : "TV";
+          document.getElementById("focusGroup").textContent = st.channel.group || "IPTV";
+          document.getElementById("focusName").textContent = st.channel.name || "Canal";
+
+          loader.style.display = st.state === "connecting" ? "block" : "none";
+          msg.textContent = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
+          msg.className = "focus-msg " + (st.state === "error" ? "error" : "");
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener("keydown", e => {
+      if (!quickChannels.length) return;
+      if (e.key === "ArrowRight") {
+        selectedIdx = (selectedIdx + 1) % quickChannels.length;
+        renderQuick();
+      } else if (e.key === "ArrowLeft") {
+        selectedIdx = (selectedIdx - 1 + quickChannels.length) % quickChannels.length;
+        renderQuick();
+      } else if (e.key === "Enter" && selectedIdx >= 0) {
+        playById(quickChannels[selectedIdx].id);
+      }
+    });
+
+    updateClock();
+    setInterval(updateClock, 10000);
+    loadQuick();
+    setInterval(loadQuick, 30000);
+    poll();
+    setInterval(poll, 1000);
+  </script>
+</body>
+</html>

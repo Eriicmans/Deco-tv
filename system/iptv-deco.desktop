@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Deco TV Minimalista
+Comment=Inicia la interfaz propia de TV a pantalla completa tras configurar HDMI
+Exec=/home/ericm/iptv_box/iniciar_deco.sh
+Icon=video-television
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
