@@ -1531,6 +1531,32 @@
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     }
 
+    .dock-stop-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(244, 138, 128, 0.34);
+      background: rgba(185, 58, 58, 0.22);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 214, 208, 0.18);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .dock-stop-btn:active {
+      transform: scale(0.92);
+      background: rgba(220, 68, 68, 0.38);
+    }
+    .dock-stop-sq {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #f87171;
+      box-shadow: 0 0 8px rgba(248, 113, 113, 0.55);
+    }
+
     html.ios-glass .ctrl-btn,
     html.ios-glass .sib-pill {
       border-radius: 999px;
@@ -1794,6 +1820,9 @@
         <div id="nowTitle" class="now-title">En espera</div>
         <div id="nowStatus" class="now-status">Toca un canal para enviarlo a la tele</div>
       </div>
+      <button class="dock-stop-btn" type="button" onclick="stopPlay()" title="Detener reproducción" aria-label="Detener reproducción">
+        <span class="dock-stop-sq" aria-hidden="true"></span>
+      </button>
     </div>
 
     <div id="siblings" class="siblings"></div>
