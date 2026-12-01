@@ -1328,7 +1328,7 @@
     html.ios-glass .header-actions-row {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: space-between;
       gap: 6px;
     }
 
@@ -1360,8 +1360,10 @@
     }
 
     html.ios-glass .help-btn {
+      flex: 1;
+      justify-content: center;
       height: 36px;
-      padding: 0 12px;
+      padding: 0 10px;
       border-radius: 999px;
       background: rgba(255, 250, 240, 0.10);
       backdrop-filter: blur(16px);
@@ -1677,7 +1679,7 @@
           <div class="header-actions-row">
             <button id="helpBtn" class="help-btn" title="Activar o desactivar ayuda remota (Antigravity)" aria-label="Ayuda remota">
               <span class="help-dot"></span>
-              <span id="helpLabel">Ayuda OFF</span>
+              <span id="helpLabel">Ayuda</span>
             </button>
             <button id="powerBtn" class="icon-btn power" title="Suspender o apagar Deco TV" aria-label="Suspender o apagar Deco TV">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -2261,7 +2263,7 @@
       elMuteBtn.textContent = st.muted ? "🔇" : "🔊";
       elRefresh.classList.toggle("spinning", Boolean(st.refreshing));
       elHelpBtn.classList.toggle("active", Boolean(st.help_active));
-      elHelpLabel.textContent = st.help_active ? "Ayuda ON" : "Ayuda OFF";
+      elHelpLabel.textContent = "Ayuda";
     }
 
     async function loadChannels() {
