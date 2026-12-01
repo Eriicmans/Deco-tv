@@ -936,6 +936,223 @@
       background: rgba(239, 68, 68, 0.10);
     }
     .temp-pill.hot .tp-val { color: #fca5a5; }
+
+    /* View toggle button (Agenda <-> Lista de canales) */
+    .icon-btn.view-toggle.active {
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.55);
+      background: var(--accent-soft);
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.22);
+    }
+
+    /* Agenda deportiva */
+    .agenda-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .day-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+      min-width: 0;
+    }
+    .day-tabs::-webkit-scrollbar { display: none; }
+    .day-tab {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .day-tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+    }
+    .today-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .playable-toggle {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .playable-toggle.active {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+    }
+
+    .match-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .match-card.playing {
+      border-color: var(--accent);
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.14), rgba(19, 19, 23, 0.96));
+    }
+    .match-card.unavailable {
+      opacity: 0.68;
+    }
+
+    .match-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .match-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .match-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
+    .match-time.now {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .match-comp {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+    }
+    .match-sport {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .match-teams {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .team-part {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .team-logo {
+      width: 19px;
+      height: 19px;
+      object-fit: contain;
+      flex-shrink: 0;
+      border-radius: 3px;
+    }
+    .match-vs {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .match-channels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .play-ch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      background: rgba(59, 130, 246, 0.12);
+      color: #dbeafe;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .play-ch-btn:active { transform: scale(0.96); background: rgba(59, 130, 246, 0.24); }
+    .play-ch-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .play-ch-btn img {
+      width: 16px;
+      height: 16px;
+      object-fit: contain;
+      border-radius: 3px;
+    }
+    .play-ch-opts {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.78;
+    }
+    .other-ch-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -949,7 +1166,17 @@
           <span>Deco TV</span>
         </div>
         <div class="header-meta">
-          <span id="countPill" class="count-pill">-- canales</span>
+          <span id="countPill" class="count-pill">-- eventos</span>
+          <button id="viewToggleBtn" class="icon-btn view-toggle" title="Ver lista de canales por categoría" aria-label="Lista de canales" aria-pressed="false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="8" y1="6" x2="21" y2="6"/>
+              <line x1="8" y1="12" x2="21" y2="12"/>
+              <line x1="8" y1="18" x2="21" y2="18"/>
+              <circle cx="4" cy="6" r="1" fill="currentColor"/>
+              <circle cx="4" cy="12" r="1" fill="currentColor"/>
+              <circle cx="4" cy="18" r="1" fill="currentColor"/>
+            </svg>
+          </button>
           <button id="helpBtn" class="help-btn" title="Activar o desactivar ayuda remota (Antigravity)" aria-label="Ayuda remota">
             <span class="help-dot"></span>
             <span id="helpLabel">Ayuda OFF</span>
@@ -980,8 +1207,15 @@
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
-        <input id="searchInput" class="search-input" type="search" placeholder="Buscar canal (LaLiga, DAZN, F1, TDT...)" autocomplete="off">
+        <input id="searchInput" class="search-input" type="search" placeholder="Buscar partido, equipo o competición..." autocomplete="off">
         <button id="clearSearch" class="clear-btn" aria-label="Limpiar búsqueda">&times;</button>
+      </div>
+
+      <div id="agendaControls" class="agenda-controls">
+        <span id="todayLabel" class="today-label">Hoy</span>
+        <button id="playableToggle" class="playable-toggle active" type="button" title="Mostrar solo partidos con canal disponible en el deco">
+          ● En el deco
+        </button>
       </div>
 
       <div id="chips" class="chips"></div>
@@ -1122,10 +1356,16 @@
   </div>
 
   <script>
+    let currentView = "agenda"; // "agenda" | "channels"
     let allChannels = [];
     let allGroups = [];
     let favorites = new Set();
     let activeGroup = "__ALL__";
+    let agendaData = null;
+    let agendaLoading = false;
+    let activeDayId = "";
+    let activeSport = "__ALL__";
+    let onlyPlayable = true;
     let searchQuery = "";
     let currentStatus = null;
     let isDraggingVol = false;
@@ -1134,6 +1374,11 @@
     const elChips = document.getElementById("chips");
     const elSearch = document.getElementById("searchInput");
     const elClear = document.getElementById("clearSearch");
+    const elViewToggleBtn = document.getElementById("viewToggleBtn");
+    const elAgendaControls = document.getElementById("agendaControls");
+    const elTodayLabel = document.getElementById("todayLabel");
+    const elPlayableToggle = document.getElementById("playableToggle");
+    const elCountPill = document.getElementById("countPill");
     const elVolSlider = document.getElementById("volSlider");
     const elVolVal = document.getElementById("volVal");
     const elMuteBtn = document.getElementById("muteBtn");
@@ -1173,7 +1418,97 @@
       return (name || "TV").replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 3).toUpperCase() || "TV";
     }
 
+    function getEventMinutes(ev) {
+      const m = /^(\d{2}):(\d{2})$/.exec(ev.time || "");
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function getActiveTodayEvents() {
+      if (!agendaData || !agendaData.ok) return [];
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      // Ocultar eventos ya terminados (empezados hace más de 2h15m)
+      const cutoffMins = nowMins - 135;
+      const firstDayId = (agendaData.days && agendaData.days.length) ? agendaData.days[0].id : "";
+      return (agendaData.events || []).filter(ev => {
+        if (firstDayId && ev.day_id !== firstDayId) return false;
+        const evMins = getEventMinutes(ev);
+        if (evMins !== null && evMins < cutoffMins) return false;
+        return true;
+      });
+    }
+
+    function updateCountPill() {
+      if (currentView === "agenda") {
+        if (agendaData && agendaData.ok) {
+          const active = getActiveTodayEvents();
+          const n = onlyPlayable ? active.filter(e => e.has_playable).length : active.length;
+          elCountPill.textContent = `${n} partidos`;
+        } else {
+          elCountPill.textContent = "Agenda";
+        }
+      } else {
+        const n = currentStatus ? currentStatus.channel_count : allChannels.length;
+        elCountPill.textContent = `${n} canales`;
+      }
+    }
+
+    function setView(view) {
+      currentView = view === "channels" ? "channels" : "agenda";
+      const isChannels = currentView === "channels";
+      elViewToggleBtn.classList.toggle("active", isChannels);
+      elViewToggleBtn.setAttribute("aria-pressed", isChannels ? "true" : "false");
+      elViewToggleBtn.title = isChannels ? "Volver a la agenda deportiva" : "Ver lista de canales por categoría";
+      elAgendaControls.style.display = isChannels ? "none" : "flex";
+      elSearch.placeholder = isChannels
+        ? "Buscar canal (LaLiga, DAZN, F1, TDT...)"
+        : "Buscar partido, equipo, competición o canal...";
+      updateCountPill();
+      if (!isChannels) {
+        renderDayTabs();
+      }
+      renderChips();
+      renderList();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function renderDayTabs() {
+      if (!agendaData || !agendaData.days || !agendaData.days.length) {
+        elTodayLabel.textContent = "Hoy";
+        return;
+      }
+      const d = agendaData.days[0];
+      elTodayLabel.textContent = d.full_title
+        ? d.full_title.replace(/^Partidos de\s+/i, "").replace(/^./, c => c.toUpperCase())
+        : (d.label || "Hoy");
+    }
+
     function renderChips() {
+      if (currentView === "agenda") {
+        const active = getActiveTodayEvents().filter(e => !onlyPlayable || e.has_playable);
+        const presentSports = new Set(active.map(e => e.sport));
+        const sports = ((agendaData && agendaData.sports) ? agendaData.sports : []).filter(sp => presentSports.has(sp));
+        if (activeSport !== "__ALL__" && !presentSports.has(activeSport)) {
+          activeSport = "__ALL__";
+        }
+        const items = [
+          { id: "__ALL__", label: "Todos" },
+          ...sports.map(sp => ({ id: sp, label: sp }))
+        ];
+        elChips.innerHTML = items.map(it =>
+          `<button class="chip ${activeSport === it.id ? "active" : ""}" data-g="${escapeHtml(it.id)}">${escapeHtml(it.label)}</button>`
+        ).join("");
+        elChips.querySelectorAll(".chip").forEach(btn => {
+          btn.onclick = () => {
+            activeSport = btn.dataset.g;
+            renderChips();
+            renderList();
+          };
+        });
+        return;
+      }
+
       const items = [
         { id: "__FAV__", label: "★ Favoritos" },
         { id: "__ALL__", label: "Todos" },
@@ -1197,7 +1532,116 @@
       }[c]));
     }
 
+    function isMatchLikelyNow(ev) {
+      const evMins = getEventMinutes(ev);
+      if (evMins === null) return false;
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const diff = nowMins - evMins;
+      return diff >= -10 && diff <= 125;
+    }
+
+    function renderAgenda() {
+      if (agendaLoading && !agendaData) {
+        elList.innerHTML = `<div class="empty">Cargando agenda deportiva...</div>`;
+        return;
+      }
+      if (!agendaData || !agendaData.ok) {
+        const err = (agendaData && agendaData.error) ? escapeHtml(agendaData.error) : "No se pudo cargar la agenda deportiva.";
+        elList.innerHTML = `<div class="empty">${err}<br><br><button class="chip active" onclick="loadAgenda(true)">Reintentar</button></div>`;
+        return;
+      }
+
+      const q = searchQuery.trim().toLowerCase();
+      const events = getActiveTodayEvents().filter(ev => {
+        if (onlyPlayable && !ev.has_playable) return false;
+        if (activeSport !== "__ALL__" && ev.sport !== activeSport) return false;
+        if (q) {
+          const hay = [
+            ev.title, ev.home, ev.away, ev.competition, ev.round, ev.sport,
+            ...(ev.playable_channels || []).map(c => c.name),
+            ...(ev.other_channels || [])
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!events.length) {
+        elList.innerHTML = `<div class="empty">${
+          onlyPlayable
+            ? "No quedan más partidos hoy disponibles en el deco con este filtro.<br>Prueba a desactivar «En el deco» o abrir la lista de canales."
+            : "No quedan más partidos hoy con este filtro."
+        }</div>`;
+        return;
+      }
+
+      const activeId = currentStatus && currentStatus.channel ? currentStatus.channel.id : null;
+      const st = currentStatus ? currentStatus.state : "idle";
+      const isPlayingAny = Boolean(activeId && st !== "idle" && st !== "error");
+
+      elList.innerHTML = events.map(ev => {
+        const playChs = ev.playable_channels || [];
+        const otherChs = ev.other_channels || [];
+        const isEvPlaying = isPlayingAny && playChs.some(c => c.id === activeId);
+        const nowFlag = isMatchLikelyNow(ev);
+        const compText = [ev.competition, ev.round].filter(Boolean).join(" · ");
+
+        let teamsHtml = "";
+        if (ev.type === "match" && ev.away) {
+          const hLogo = ev.home_logo ? `<img class="team-logo" src="${escapeHtml(ev.home_logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
+          const aLogo = ev.away_logo ? `<img class="team-logo" src="${escapeHtml(ev.away_logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
+          teamsHtml = `
+            <span class="team-part">${hLogo}<span>${escapeHtml(ev.home)}</span></span>
+            <span class="match-vs">vs</span>
+            <span class="team-part">${aLogo}<span>${escapeHtml(ev.away)}</span></span>
+          `;
+        } else {
+          teamsHtml = `<span>${escapeHtml(ev.title)}</span>`;
+        }
+
+        const playBtns = playChs.map(c => {
+          const cur = isPlayingAny && c.id === activeId;
+          const logo = c.logo ? `<img src="${escapeHtml(c.logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
+          const opts = c.options_count > 1 ? `<span class="play-ch-opts">${c.options_count} opc</span>` : "";
+          return `
+            <button class="play-ch-btn ${cur ? "active" : ""}" type="button" onclick="playChannel('${escapeHtml(c.id)}')">
+              ${logo}
+              <span>▶ ${escapeHtml(c.name)}</span>
+              ${opts}
+            </button>
+          `;
+        }).join("");
+
+        const otherTags = !playChs.length
+          ? otherChs.slice(0, 3).map(n => `<span class="other-ch-tag">${escapeHtml(n)}</span>`).join("")
+          : "";
+
+        return `
+          <article class="match-card ${isEvPlaying ? "playing" : ""} ${!ev.has_playable ? "unavailable" : ""}">
+            <div class="match-meta">
+              <div class="match-meta-left">
+                <span class="match-time ${nowFlag ? "now" : ""}">${escapeHtml(ev.time || "--:--")}</span>
+                <span class="match-comp">${escapeHtml(compText)}</span>
+              </div>
+              <span class="match-sport">${escapeHtml(ev.sport)}</span>
+            </div>
+            <div class="match-teams">${teamsHtml}</div>
+            <div class="match-channels">${playBtns}${otherTags}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
     function renderList() {
+      if (currentView === "agenda") {
+        renderAgenda();
+        return;
+      }
+      renderChannelsList();
+    }
+
+    function renderChannelsList() {
       const q = searchQuery.trim().toLowerCase();
       const filtered = allChannels.filter(ch => {
         if (activeGroup === "__FAV__" && !favorites.has(ch.id)) return false;
@@ -1249,7 +1693,7 @@
       currentStatus = st;
       const dot = document.getElementById("aceDot");
       dot.className = "dot " + (st.acestream_ok ? "ok" : "bad");
-      document.getElementById("countPill").textContent = `${st.channel_count} canales`;
+      updateCountPill();
 
       if (st.favorites) {
         favorites = new Set(st.favorites);
@@ -1308,8 +1752,33 @@
       allChannels = data.channels || [];
       allGroups = data.groups || [];
       favorites = new Set(data.favorites || []);
-      renderChips();
-      renderList();
+      updateCountPill();
+      if (currentView === "channels") {
+        renderChips();
+        renderList();
+      }
+    }
+
+    async function loadAgenda(force = false) {
+      agendaLoading = true;
+      if (currentView === "agenda" && !agendaData) {
+        renderAgenda();
+      }
+      try {
+        agendaData = await api(force ? "/api/agenda?force=1" : "/api/agenda");
+      } catch (_) {
+        if (!agendaData) {
+          agendaData = { ok: false, error: "Error conectando con la agenda deportiva" };
+        }
+      } finally {
+        agendaLoading = false;
+      }
+      updateCountPill();
+      if (currentView === "agenda") {
+        renderDayTabs();
+        renderChips();
+        renderAgenda();
+      }
     }
 
     async function pollStatus() {
@@ -1465,16 +1934,29 @@
       elSearch.focus();
     });
 
+    elViewToggleBtn.addEventListener("click", () => {
+      setView(currentView === "agenda" ? "channels" : "agenda");
+    });
+
+    elPlayableToggle.addEventListener("click", () => {
+      onlyPlayable = !onlyPlayable;
+      elPlayableToggle.classList.toggle("active", onlyPlayable);
+      updateCountPill();
+      renderChips();
+      renderAgenda();
+    });
+
     elRefresh.addEventListener("click", async () => {
       elRefresh.classList.add("spinning");
-      showToast("Actualizando lista desde markellinks.app...");
+      showToast("Actualizando canales y agenda deportiva...");
       const res = await api("/api/refresh", "POST", {});
+      await loadChannels();
+      await loadAgenda(true);
       elRefresh.classList.remove("spinning");
       if (res.ok) {
-        await loadChannels();
-        showToast(`Lista actualizada (${res.count || allChannels.length} canales)`);
+        showToast(`Actualizado (${res.count || allChannels.length} canales)`);
       } else {
-        showToast("Error actualizando canales");
+        showToast("Agenda actualizada; error al refrescar canales");
       }
     });
 
@@ -1681,9 +2163,10 @@
     elPerfCloseBtn.addEventListener("click", () => setPerfOpen(false));
 
     (async () => {
-      await loadChannels();
-      await pollStatus();
+      setView("agenda");
+      await Promise.all([loadChannels(), loadAgenda(false), pollStatus()]);
       setInterval(pollStatus, 1500);
+      setInterval(() => loadAgenda(false), 10 * 60 * 1000);
     })();
   </script>
 </body>

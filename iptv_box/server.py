@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Optional
 import qrcode
 import qrcode.image.svg
 
+from agenda import AgendaCache
+
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
 M3U_PATH = Path(os.environ.get("IPTV_M3U_PATH", str(Path.home() / "canales.m3u")))
@@ -505,6 +507,9 @@ class IPTVController:
         self.refreshing: bool = False
         self.help_active: bool = False
         self.last_help_check: float = 0.0
+        self.last_auto_refresh_check: float = 0.0
+        self.last_auto_refresh_try: float = 0.0
+        self.agenda = AgendaCache()
 
         self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self.monitor_thread.start()
@@ -802,8 +807,8 @@ class IPTVController:
             self.ace_cmd_url = cmd_url
 
         stalled_zero_secs = 0
-        deadline = time.time() + 45
-        while time.time() < deadline:
+        has_progressed = False
+        while True:
             with self.lock:
                 if self.play_seq != seq:
                     return
@@ -818,7 +823,9 @@ class IPTVController:
             progress = int(st_data.get("progress") or 0)
             peers = int(st_data.get("peers") or 0)
             speed_down = int(st_data.get("speed_down") or 0)
-            stream_status = int(st_data.get("stream_status") or 0)
+
+            if progress > 0 or speed_down > 0 or peers > 0:
+                has_progressed = True
 
             with self.lock:
                 if self.play_seq != seq:
@@ -841,13 +848,11 @@ class IPTVController:
                         self.error_until = time.time() + 10
                 return
 
-            if progress == 0 and speed_down == 0:
+            # Si el canal ya ha empezado a cargar o tiene fuentes/descarga, esperar sin límite
+            # hasta que complete el prebuffer (el usuario siempre puede pulsar Stop o cambiar de opción).
+            if not has_progressed and progress == 0 and speed_down == 0 and peers == 0:
                 stalled_zero_secs += 1
-                if (
-                    stalled_zero_secs >= 10
-                    or (peers == 0 and stalled_zero_secs >= 8)
-                    or (stream_status == -1 and stalled_zero_secs >= 5)
-                ):
+                if stalled_zero_secs >= 20:
                     with self.lock:
                         if self.play_seq == seq:
                             self._stop_ace_session_locked()
@@ -859,13 +864,6 @@ class IPTVController:
                 stalled_zero_secs = 0
 
             time.sleep(1)
-
-        with self.lock:
-            if self.play_seq == seq:
-                self._stop_ace_session_locked()
-                self.state = "error"
-                self.status_message = "La señal tarda demasiado. Prueba otra opción."
-                self.error_until = time.time() + 12
 
     def play(self, channel_id: Optional[str] = None, index: Optional[int] = None) -> Dict[str, Any]:
         ch = self.find_channel(channel_id=channel_id, index=index)
@@ -1081,10 +1079,34 @@ class IPTVController:
             self.acestream_ok = False
             self.acestream_version = ""
 
+    def get_agenda(self, force: bool = False) -> Dict[str, Any]:
+        self.reload_channels_if_needed()
+        with self.lock:
+            channels_copy = list(self.channels)
+        return self.agenda.get(channels_copy, force=force)
+
+    def _auto_refresh_if_stale(self) -> None:
+        """Si canales.m3u supera 2h (ej. tras despertar de suspensión), refresca en segundo plano."""
+        now = time.time()
+        if now - self.last_auto_refresh_check < 60:
+            return
+        self.last_auto_refresh_check = now
+        if self.refreshing or (now - self.last_auto_refresh_try) < 900:
+            return
+        try:
+            mtime = M3U_PATH.stat().st_mtime if M3U_PATH.exists() else 0.0
+        except OSError:
+            mtime = 0.0
+        if mtime == 0.0 or (now - mtime) >= 7200:
+            self.last_auto_refresh_try = now
+            log.info("Lista canales.m3u desactualizada (>2h); refrescando automáticamente...")
+            threading.Thread(target=self.refresh_channels_remote, daemon=True).start()
+
     def _monitor_loop(self) -> None:
         while True:
             time.sleep(0.8)
             self._check_acestream()
+            self._auto_refresh_if_stale()
             with self.lock:
                 if self.state == "error" and self.error_until and time.time() > self.error_until:
                     self.state = "idle"
@@ -1434,6 +1456,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(controller.get_audio_tracks())
         elif path == "/api/metrics":
             self._send_json(controller.metrics.collect())
+        elif path == "/api/agenda":
+            qs = urllib.parse.parse_qs(parsed.query)
+            force = (qs.get("force", ["0"])[0] or "0").lower() in ("1", "true", "yes")
+            self._send_json(controller.get_agenda(force=force))
         elif path == "/api/channels":
             controller.reload_channels_if_needed()
             with controller.lock:
