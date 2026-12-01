@@ -885,6 +885,10 @@ class IPTVController:
                 "title": str(event.get("title", "")).strip()[:140],
                 "competition": str(event.get("competition", "")).strip()[:90],
                 "sport": str(event.get("sport", "")).strip()[:40],
+                "home": str(event.get("home", "")).strip()[:70],
+                "away": str(event.get("away", "")).strip()[:70],
+                "home_logo": str(event.get("home_logo", "")).strip()[:300],
+                "away_logo": str(event.get("away_logo", "")).strip()[:300],
             }
 
         with self.lock:

@@ -194,9 +194,76 @@
       background: var(--surface-strong);
       border: 1px solid var(--border);
       backdrop-filter: blur(22px);
-      max-width: 680px;
+      max-width: 780px;
       width: 100%;
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .focus-matchup {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 34px;
+      margin: 6px auto 26px;
+    }
+    .focus-matchup.visible {
+      display: flex;
+    }
+    .focus-team {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 220px;
+    }
+    .focus-crest {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        0 18px 36px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .focus-crest img {
+      width: 82%;
+      height: 82%;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
+    }
+    .focus-team-name {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+      color: #fff;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.75);
+    }
+    .focus-vs {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: #93c5fd;
+      text-shadow: 0 0 18px rgba(59, 130, 246, 0.65);
+    }
+    .focus-vs::before,
+    .focus-vs::after {
+      content: "";
+      width: 1px;
+      height: 22px;
+      background: linear-gradient(180deg, transparent, rgba(147, 197, 253, 0.55), transparent);
     }
 
     .focus-logo {
@@ -471,8 +538,9 @@
       <!-- Vista conectando / reproduciendo / error -->
       <div id="viewFocus" class="view-focus">
         <div class="focus-card">
-          <div id="focusLogo" class="focus-logo">TV</div>
           <div id="focusGroup" class="focus-group">IPTV</div>
+          <div id="focusLogo" class="focus-logo">TV</div>
+          <div id="focusMatchup" class="focus-matchup"></div>
           <h2 id="focusName" class="focus-name">Canal</h2>
           <div id="loaderTrack" class="loader-track"><div class="loader-bar"></div></div>
           <div id="focusMsg" class="focus-msg">Conectando con Ace Stream...</div>
@@ -647,17 +715,51 @@
           document.body.classList.add("mode-focus");
 
           const logoEl = document.getElementById("focusLogo");
-          logoEl.innerHTML = st.channel.logo
-            ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
-            : "TV";
+          const matchupEl = document.getElementById("focusMatchup");
+          const nameEl = document.getElementById("focusName");
           const ev = st.event && st.event.title ? st.event : null;
-          if (ev) {
+          const hasMatchup = Boolean(ev && ev.home && ev.away && (ev.home_logo || ev.away_logo));
+
+          if (hasMatchup) {
             const metaParts = [ev.competition, st.channel.name].filter(Boolean);
             document.getElementById("focusGroup").textContent = metaParts.join(" · ") || "IPTV";
-            document.getElementById("focusName").textContent = ev.title;
+            logoEl.style.display = "none";
+            nameEl.style.display = "none";
+            const initialsOf = (s) => (s || "?").trim().slice(0, 3).toUpperCase();
+            const hCrest = ev.home_logo
+              ? `<img src="${escapeHtml(ev.home_logo)}" alt="" onerror="this.remove()">`
+              : escapeHtml(initialsOf(ev.home));
+            const aCrest = ev.away_logo
+              ? `<img src="${escapeHtml(ev.away_logo)}" alt="" onerror="this.remove()">`
+              : escapeHtml(initialsOf(ev.away));
+            matchupEl.innerHTML = `
+              <div class="focus-team">
+                <div class="focus-crest">${hCrest}</div>
+                <div class="focus-team-name">${escapeHtml(ev.home)}</div>
+              </div>
+              <div class="focus-vs">VS</div>
+              <div class="focus-team">
+                <div class="focus-crest">${aCrest}</div>
+                <div class="focus-team-name">${escapeHtml(ev.away)}</div>
+              </div>
+            `;
+            matchupEl.classList.add("visible");
           } else {
-            document.getElementById("focusGroup").textContent = st.channel.group || "IPTV";
-            document.getElementById("focusName").textContent = st.channel.name || "Canal";
+            matchupEl.classList.remove("visible");
+            matchupEl.innerHTML = "";
+            logoEl.style.display = "flex";
+            nameEl.style.display = "block";
+            logoEl.innerHTML = st.channel.logo
+              ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
+              : "TV";
+            if (ev) {
+              const metaParts = [ev.competition, st.channel.name].filter(Boolean);
+              document.getElementById("focusGroup").textContent = metaParts.join(" · ") || "IPTV";
+              nameEl.textContent = ev.title;
+            } else {
+              document.getElementById("focusGroup").textContent = st.channel.group || "IPTV";
+              nameEl.textContent = st.channel.name || "Canal";
+            }
           }
 
           loader.style.display = st.state === "connecting" ? "block" : "none";
