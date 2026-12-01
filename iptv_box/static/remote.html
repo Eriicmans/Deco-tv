@@ -2101,7 +2101,7 @@
           const logo = c.logo ? `<img src="${escapeHtml(c.logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
           const opts = c.options_count > 1 ? `<span class="play-ch-opts">${c.options_count} opc</span>` : "";
           return `
-            <button class="play-ch-btn ${cur ? "active" : ""}" type="button" onclick="playChannel('${escapeHtml(c.id)}')">
+            <button class="play-ch-btn ${cur ? "active" : ""}" type="button" onclick="playAgendaChannel('${escapeHtml(c.id)}', '${escapeHtml(ev.uid)}')">
               <span class="play-ch-icon" aria-hidden="true">▶</span>
               ${logo}
               <span>${escapeHtml(c.name)}</span>
@@ -2212,11 +2212,13 @@
       if (!showDock) closeAudioMenu();
 
       if (showDock) {
-        nowTitle.textContent = st.channel.name;
+        const activeEv = st.event && st.event.title ? st.event : null;
+        nowTitle.textContent = activeEv ? activeEv.title : st.channel.name;
         nowLogo.innerHTML = st.channel.logo
           ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
           : escapeHtml(initials(st.channel.name));
-        nowStatus.textContent = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
+        const baseMsg = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
+        nowStatus.textContent = activeEv ? `${st.channel.name} · ${baseMsg}` : baseMsg;
         nowStatus.className = "now-status " + (
           st.state === "error" ? "error" : st.state === "connecting" ? "connecting" : "live"
         );
@@ -2227,7 +2229,7 @@
             const labelMatch = s.name.match(/(opci[oó]n\s*\d+|1080p|720p|\*+)/i);
             const shortLabel = labelMatch ? labelMatch[0].toUpperCase() : `Señal ${idx + 1}`;
             const cur = s.id === st.channel.id;
-            return `<button class="sib-pill ${cur ? "active" : ""}" onclick="playChannel('${escapeHtml(s.id)}')">${escapeHtml(shortLabel)}</button>`;
+            return `<button class="sib-pill ${cur ? "active" : ""}" onclick="playChannel('${escapeHtml(s.id)}', null, true)">${escapeHtml(shortLabel)}</button>`;
           }).join("");
         } else {
           sibWrap.innerHTML = "";
@@ -2317,10 +2319,36 @@
       } catch (_) {}
     }
 
-    async function playChannel(id) {
+    function playAgendaChannel(channelId, eventUid) {
+      let evInfo = null;
+      if (agendaData && Array.isArray(agendaData.events)) {
+        const ev = agendaData.events.find(e => e.uid === eventUid);
+        if (ev) {
+          const title = (ev.type === "match" && ev.away)
+            ? `${ev.home} vs ${ev.away}`
+            : (ev.title || "");
+          if (title) {
+            evInfo = {
+              title,
+              competition: ev.competition || "",
+              sport: ev.sport || "",
+            };
+          }
+        }
+      }
+      return playChannel(channelId, evInfo, false);
+    }
+
+    async function playChannel(id, eventInfo = null, preserveEvent = false) {
       closeAudioMenu();
-      showToast("Enviando canal a la tele...");
-      await api("/api/play", "POST", { id });
+      const label = (eventInfo && eventInfo.title)
+        ? `Cargando ${eventInfo.title}...`
+        : "Enviando canal a la tele...";
+      showToast(label);
+      const payload = { id };
+      if (eventInfo) payload.event = eventInfo;
+      if (preserveEvent) payload.preserve_event = true;
+      await api("/api/play", "POST", payload);
       await pollStatus();
       renderList();
     }

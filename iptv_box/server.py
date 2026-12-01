@@ -493,6 +493,7 @@ class IPTVController:
 
         self.mpv_proc: Optional[subprocess.Popen] = None
         self.current_channel: Optional[Dict[str, Any]] = None
+        self.current_event: Optional[Dict[str, Any]] = None
         self.state: str = "idle"  # idle | connecting | playing | paused | error
         self.status_message: str = ""
         self.error_until: float = 0.0
@@ -758,7 +759,7 @@ class IPTVController:
             "--osd-border-color=#09090B",
             "--osd-border-size=2.0",
             "--cursor-autohide=always",
-            f"--force-media-title={ch['name']}",
+            f"--force-media-title={self.current_event['title'] + ' · ' + ch['name'] if self.current_event and self.current_event.get('title') else ch['name']}",
             f"--input-ipc-server={MPV_SOCK}",
             stream_url,
         ]
@@ -867,19 +868,45 @@ class IPTVController:
 
             time.sleep(1)
 
-    def play(self, channel_id: Optional[str] = None, index: Optional[int] = None) -> Dict[str, Any]:
+    def play(
+        self,
+        channel_id: Optional[str] = None,
+        index: Optional[int] = None,
+        event: Optional[Dict[str, Any]] = None,
+        preserve_event: bool = False,
+    ) -> Dict[str, Any]:
         ch = self.find_channel(channel_id=channel_id, index=index)
         if not ch:
             return {"ok": False, "error": "Canal no encontrado"}
+
+        clean_event: Optional[Dict[str, Any]] = None
+        if isinstance(event, dict) and str(event.get("title") or "").strip():
+            clean_event = {
+                "title": str(event.get("title", "")).strip()[:140],
+                "competition": str(event.get("competition", "")).strip()[:90],
+                "sport": str(event.get("sport", "")).strip()[:40],
+            }
 
         with self.lock:
             self.play_seq += 1
             seq = self.play_seq
             self._kill_mpv_locked()
             self._stop_ace_session_locked()
+            same_group = (
+                preserve_event
+                and self.current_channel is not None
+                and self.current_channel.get("base_key") == ch.get("base_key")
+            )
+            if clean_event is not None:
+                self.current_event = clean_event
+            elif not same_group:
+                self.current_event = None
             self.current_channel = ch
             self.state = "connecting"
-            self.status_message = "Conectando con Ace Stream..."
+            if self.current_event:
+                self.status_message = f"Cargando {self.current_event['title']}..."
+            else:
+                self.status_message = "Conectando con Ace Stream..."
             self.error_until = 0.0
             self.play_started_at = time.time()
             self.playback_time = 0.0
@@ -888,7 +915,7 @@ class IPTVController:
             log.info("Iniciando canal: %s (%s)", ch["name"], ch["id"])
             threading.Thread(target=self._ace_prebuffer_worker, args=(seq, ch), daemon=True).start()
 
-        return {"ok": True, "channel": ch}
+        return {"ok": True, "channel": ch, "event": self.current_event}
 
     def stop(self) -> Dict[str, Any]:
         with self.lock:
@@ -896,6 +923,7 @@ class IPTVController:
             self._kill_mpv_locked()
             self._stop_ace_session_locked()
             self.current_channel = None
+            self.current_event = None
             self.state = "idle"
             self.status_message = ""
             self.error_until = 0.0
@@ -1126,6 +1154,7 @@ class IPTVController:
                 if self.state == "error" and self.error_until and time.time() > self.error_until:
                     self.state = "idle"
                     self.current_channel = None
+                    self.current_event = None
                     self.status_message = ""
                     self.error_until = 0.0
                     continue
@@ -1155,6 +1184,7 @@ class IPTVController:
                             # Si el usuario cerró mpv con Esc/q o el stream se cortó
                             self.state = "idle"
                             self.current_channel = None
+                            self.current_event = None
                             self.status_message = ""
                     continue
 
@@ -1345,6 +1375,7 @@ class IPTVController:
                 "state": self.state,
                 "message": self.status_message,
                 "channel": self.current_channel,
+                "event": self.current_event,
                 "siblings": [
                     {"id": s["id"], "name": s["name"], "index": s["index"]}
                     for s in siblings
@@ -1499,7 +1530,12 @@ class Handler(BaseHTTPRequestHandler):
         body = self._read_json()
 
         if path == "/api/play":
-            res = controller.play(channel_id=body.get("id"), index=body.get("index"))
+            res = controller.play(
+                channel_id=body.get("id"),
+                index=body.get("index"),
+                event=body.get("event"),
+                preserve_event=bool(body.get("preserve_event")),
+            )
             self._send_json(res, status=200 if res.get("ok") else 400)
         elif path == "/api/stop":
             self._send_json(controller.stop())

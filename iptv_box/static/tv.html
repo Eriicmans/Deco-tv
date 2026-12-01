@@ -650,8 +650,15 @@
           logoEl.innerHTML = st.channel.logo
             ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
             : "TV";
-          document.getElementById("focusGroup").textContent = st.channel.group || "IPTV";
-          document.getElementById("focusName").textContent = st.channel.name || "Canal";
+          const ev = st.event && st.event.title ? st.event : null;
+          if (ev) {
+            const metaParts = [ev.competition, st.channel.name].filter(Boolean);
+            document.getElementById("focusGroup").textContent = metaParts.join(" · ") || "IPTV";
+            document.getElementById("focusName").textContent = ev.title;
+          } else {
+            document.getElementById("focusGroup").textContent = st.channel.group || "IPTV";
+            document.getElementById("focusName").textContent = st.channel.name || "Canal";
+          }
 
           loader.style.display = st.state === "connecting" ? "block" : "none";
           msg.textContent = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
