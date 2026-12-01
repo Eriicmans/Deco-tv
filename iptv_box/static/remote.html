@@ -1919,6 +1919,9 @@
       const firstDayId = (agendaData.days && agendaData.days.length) ? agendaData.days[0].id : "";
       return (agendaData.events || []).filter(ev => {
         if (firstDayId && ev.day_id !== firstDayId) return false;
+        const sc = liveScores[ev.uid];
+        if (sc && sc.state === "post") return false;
+        if (sc && sc.state === "in") return true;
         const evMins = getEventMinutes(ev);
         if (evMins !== null && evMins < cutoffMins) return false;
         return true;
@@ -2305,7 +2308,9 @@
         const res = await api(force ? "/api/scores?force=1" : "/api/scores");
         if (res && res.ok && res.scores) {
           liveScores = res.scores;
+          updateCountPill();
           if (currentView === "agenda") {
+            renderChips();
             renderAgenda();
           }
         }
