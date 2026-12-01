@@ -1560,37 +1560,34 @@
       color: #1c1812;
     }
 
-    /* Slider de volumen blanco estilo "Smart TV" de la referencia */
+    /* Slider de volumen integrado en el mismo estilo de cristal cálido */
     html.ios-glass .vol-row {
-      background: #ffffff;
+      background: rgba(255, 250, 240, 0.08);
+      border: 1px solid rgba(255, 250, 240, 0.16);
       border-radius: 999px;
-      padding: 6px 12px 6px 6px;
+      padding: 5px 12px 5px 5px;
       gap: 10px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-      background-image: repeating-linear-gradient(
-        90deg,
-        transparent 0px,
-        transparent 14px,
-        rgba(28, 24, 18, 0.10) 14px,
-        rgba(28, 24, 18, 0.10) 15px
-      );
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     html.ios-glass .vol-btn {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
-      background: #f3c68f;
-      border: none;
-      color: #1c1812;
+      background: rgba(255, 250, 240, 0.12);
+      border: 1px solid rgba(255, 250, 240, 0.18);
+      color: #fcfbf7;
       font-size: 14px;
     }
+    html.ios-glass .vol-btn:active {
+      background: rgba(255, 250, 240, 0.22);
+    }
     html.ios-glass input[type="range"].vol-slider {
-      accent-color: #e6ae6b;
-      height: 8px;
+      accent-color: #f3c68f;
+      height: 6px;
     }
     html.ios-glass .vol-val {
-      color: #1c1812;
-      font-weight: 700;
+      color: #fcfbf7;
+      font-weight: 600;
       width: 36px;
     }
 
