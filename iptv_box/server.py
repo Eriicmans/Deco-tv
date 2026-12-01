@@ -24,6 +24,7 @@ import qrcode
 import qrcode.image.svg
 
 from agenda import AgendaCache
+from scores import LiveScoresCache
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -510,6 +511,7 @@ class IPTVController:
         self.last_auto_refresh_check: float = 0.0
         self.last_auto_refresh_try: float = 0.0
         self.agenda = AgendaCache()
+        self.scores = LiveScoresCache()
 
         self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self.monitor_thread.start()
@@ -1085,6 +1087,19 @@ class IPTVController:
             channels_copy = list(self.channels)
         return self.agenda.get(channels_copy, force=force)
 
+    def get_live_scores(self, force: bool = False) -> Dict[str, Any]:
+        ag = self.get_agenda(force=False)
+        if not ag.get("ok"):
+            return {"ok": True, "scores": {}, "updated_at": int(time.time())}
+        days = ag.get("days") or []
+        first_day_id = days[0]["id"] if days else ""
+        today_events = [
+            ev for ev in (ag.get("events") or [])
+            if (not first_day_id) or ev.get("day_id") == first_day_id
+        ]
+        matched = self.scores.match_agenda_events(today_events, force=force)
+        return {"ok": True, "scores": matched, "updated_at": int(time.time())}
+
     def _auto_refresh_if_stale(self) -> None:
         """Si canales.m3u supera 2h (ej. tras despertar de suspensión), refresca en segundo plano."""
         now = time.time()
@@ -1460,6 +1475,10 @@ class Handler(BaseHTTPRequestHandler):
             qs = urllib.parse.parse_qs(parsed.query)
             force = (qs.get("force", ["0"])[0] or "0").lower() in ("1", "true", "yes")
             self._send_json(controller.get_agenda(force=force))
+        elif path == "/api/scores":
+            qs = urllib.parse.parse_qs(parsed.query)
+            force = (qs.get("force", ["0"])[0] or "0").lower() in ("1", "true", "yes")
+            self._send_json(controller.get_live_scores(force=force))
         elif path == "/api/channels":
             controller.reload_channels_if_needed()
             with controller.lock:

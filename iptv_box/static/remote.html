@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="ios-glass">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#060811">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Deco TV">
@@ -44,6 +44,10 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
+      padding-bottom: 24px;
+      transition: padding-bottom 0.2s ease;
+    }
+    .app.has-dock {
       padding-bottom: 190px;
     }
 
@@ -355,6 +359,13 @@
       border-top: 1px solid rgba(255, 255, 255, 0.11);
       padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
       box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.55);
+      transition: transform 0.22s ease, opacity 0.2s ease, visibility 0.22s ease;
+    }
+    .dock.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(100%);
+      pointer-events: none;
+      visibility: hidden;
     }
 
     .now-row {
@@ -1014,15 +1025,19 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 13px;
+      padding: 13px 14px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
       transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .match-card.live {
+      border-color: rgba(225, 29, 72, 0.34);
+      background: linear-gradient(135deg, rgba(190, 24, 60, 0.15), rgba(22, 16, 20, 0.96));
     }
     .match-card.playing {
       border-color: var(--accent);
-      background: linear-gradient(90deg, rgba(59, 130, 246, 0.14), rgba(19, 19, 23, 0.96));
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.17), rgba(16, 19, 27, 0.96));
     }
     .match-card.unavailable {
       opacity: 0.68;
@@ -1043,20 +1058,14 @@
       min-width: 0;
     }
     .match-time {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text);
       font-variant-numeric: tabular-nums;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 7px;
       flex-shrink: 0;
     }
     .match-time.now {
-      background: rgba(34, 197, 94, 0.16);
-      border-color: rgba(34, 197, 94, 0.45);
-      color: #86efac;
+      color: #fda4af;
     }
     .match-comp {
       white-space: nowrap;
@@ -1067,31 +1076,40 @@
     .match-sport {
       flex-shrink: 0;
       font-size: 10px;
-      font-weight: 700;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
+      letter-spacing: 0.05em;
       color: var(--muted);
+      opacity: 0.8;
     }
 
     .match-teams {
       display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 6px;
       font-size: 15px;
       font-weight: 700;
       color: var(--text);
       line-height: 1.3;
     }
+    .team-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
     .team-part {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       min-width: 0;
+      flex: 1;
+    }
+    .team-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .team-logo {
       width: 19px;
@@ -1106,52 +1124,359 @@
       color: var(--muted);
     }
 
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 22px;
+      font-size: 16px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: var(--text);
+    }
+    .score-pill.live {
+      color: #fff;
+    }
+    .score-pill.final {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .score-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .score-badge.live {
+      color: #fda4af;
+    }
+    .score-badge.final {
+      color: var(--muted);
+    }
+    .score-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fb7185;
+      box-shadow: 0 0 6px rgba(251, 113, 133, 0.75);
+      animation: scorePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes scorePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
     .match-channels {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 7px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
     .play-ch-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 10px;
-      border-radius: 10px;
-      border: 1px solid rgba(59, 130, 246, 0.35);
-      background: rgba(59, 130, 246, 0.12);
-      color: #dbeafe;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.085);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 2px 10px rgba(0, 0, 0, 0.18);
+      color: #f4f4f5;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.1s ease, color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
     }
-    .play-ch-btn:active { transform: scale(0.96); background: rgba(59, 130, 246, 0.24); }
+    .play-ch-btn:active {
+      transform: scale(0.95);
+      background: rgba(255, 255, 255, 0.16);
+    }
     .play-ch-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.42);
+      border-color: rgba(147, 197, 253, 0.6);
+      color: #fff;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        0 4px 14px rgba(59, 130, 246, 0.3);
+    }
+    .play-ch-icon {
+      font-size: 10px;
+      color: #60a5fa;
+      line-height: 1;
+    }
+    .play-ch-btn.active .play-ch-icon {
       color: #fff;
     }
     .play-ch-btn img {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       object-fit: contain;
       border-radius: 3px;
     }
     .play-ch-opts {
       font-size: 10px;
-      font-weight: 700;
-      opacity: 0.78;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .play-ch-btn.active .play-ch-opts {
+      color: rgba(255, 255, 255, 0.85);
     }
     .other-ch-tag {
       display: inline-flex;
       align-items: center;
-      padding: 5px 9px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
+      padding: 3px 2px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 500;
+    }
+    /* === iOS Liquid Glass Theme (solo iPhone / ?glass=1) === */
+    html.ios-glass,
+    html.ios-glass body {
+      background: #060811;
+    }
+
+    html.ios-glass body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(62% 42% at 14% 8%, rgba(56, 189, 248, 0.22), transparent 68%),
+        radial-gradient(58% 45% at 88% 18%, rgba(99, 102, 241, 0.24), transparent 70%),
+        radial-gradient(65% 48% at 50% 92%, rgba(59, 130, 246, 0.18), transparent 72%),
+        linear-gradient(180deg, #070a14 0%, #05070e 52%, #070913 100%);
+    }
+
+    html.ios-glass .app.has-dock {
+      padding-bottom: 215px;
+    }
+
+    /* Header de cristal líquido */
+    html.ios-glass .header {
+      background: rgba(14, 18, 30, 0.56);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+        0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Cápsulas de cristal en cabecera */
+    html.ios-glass .icon-btn,
+    html.ios-glass .help-btn,
+    html.ios-glass .count-pill {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        0 4px 14px rgba(0, 0, 0, 0.22);
+    }
+    html.ios-glass .icon-btn.perf.active,
+    html.ios-glass .icon-btn.view-toggle.active {
+      background: rgba(59, 130, 246, 0.28);
+      border-color: rgba(147, 197, 253, 0.45);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        0 4px 18px rgba(59, 130, 246, 0.28);
+    }
+    html.ios-glass .help-btn.active {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(134, 239, 172, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    /* Buscador y filtros tipo vidrio esmerilado */
+    html.ios-glass .search-input {
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.075);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+    }
+    html.ios-glass .search-input:focus {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(147, 197, 253, 0.52);
+    }
+
+    html.ios-glass .chip,
+    html.ios-glass .playable-toggle {
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.065);
+      backdrop-filter: blur(16px) saturate(170%);
+      -webkit-backdrop-filter: blur(16px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    html.ios-glass .chip.active {
+      background: rgba(59, 130, 246, 0.34);
+      border-color: rgba(147, 197, 253, 0.55);
+      color: #fff;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        0 4px 16px rgba(59, 130, 246, 0.28);
+    }
+    html.ios-glass .playable-toggle.active {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(134, 239, 172, 0.44);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    }
+
+    /* Tarjetas de partidos y canales en Liquid Glass */
+    html.ios-glass .match-card,
+    html.ios-glass .channel {
+      border-radius: 22px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.095) 0%,
+        rgba(255, 255, 255, 0.045) 100%
+      );
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+        0 10px 28px rgba(0, 0, 0, 0.30);
+    }
+
+    html.ios-glass .match-card.live {
+      background: linear-gradient(
+        145deg,
+        rgba(225, 29, 72, 0.22) 0%,
+        rgba(190, 24, 60, 0.11) 55%,
+        rgba(255, 255, 255, 0.04) 100%
+      );
+      border-color: rgba(251, 113, 133, 0.38);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 200, 210, 0.28),
+        0 10px 30px rgba(190, 24, 60, 0.18);
+    }
+
+    html.ios-glass .match-card.playing,
+    html.ios-glass .channel.active {
+      background: linear-gradient(
+        145deg,
+        rgba(59, 130, 246, 0.26) 0%,
+        rgba(59, 130, 246, 0.11) 60%,
+        rgba(255, 255, 255, 0.05) 100%
+      );
+      border-color: rgba(147, 197, 253, 0.52);
+      box-shadow:
+        inset 0 1px 0 rgba(219, 234, 254, 0.35),
+        0 10px 30px rgba(37, 99, 235, 0.24);
+    }
+
+    html.ios-glass .match-channels {
+      border-top-color: rgba(255, 255, 255, 0.10);
+    }
+
+    html.ios-glass .logo-box,
+    html.ios-glass .now-logo {
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 13px;
+    }
+
+    /* Dock inferior como isla flotante Liquid Glass */
+    html.ios-glass .dock {
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+      width: calc(100% - 20px);
+      max-width: 620px;
+      border-radius: 28px;
+      padding: 13px 15px;
+      background: linear-gradient(
+        180deg,
+        rgba(28, 34, 52, 0.62) 0%,
+        rgba(14, 18, 30, 0.72) 100%
+      );
+      backdrop-filter: blur(32px) saturate(210%);
+      -webkit-backdrop-filter: blur(32px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.30),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        0 18px 44px rgba(0, 0, 0, 0.55);
+    }
+    html.ios-glass .dock.hidden {
+      transform: translateX(-50%) translateY(calc(100% + 24px));
+    }
+
+    html.ios-glass .ctrl-btn,
+    html.ios-glass .vol-btn,
+    html.ios-glass .sib-pill {
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    html.ios-glass .ctrl-btn:active,
+    html.ios-glass .vol-btn:active {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    html.ios-glass .ctrl-btn.primary {
+      background: rgba(59, 130, 246, 0.65);
+      border-color: rgba(147, 197, 253, 0.55);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 4px 16px rgba(59, 130, 246, 0.35);
+    }
+    html.ios-glass .ctrl-btn.stop {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(252, 165, 165, 0.34);
+    }
+    html.ios-glass .sib-pill.active {
+      background: rgba(59, 130, 246, 0.32);
+      border-color: rgba(147, 197, 253, 0.52);
+    }
+
+    /* Desplegable de audio, panel de rendimiento, toast y hoja de energía en cristal */
+    html.ios-glass .audio-dropdown,
+    html.ios-glass .perf-card,
+    html.ios-glass .power-sheet {
+      border-radius: 24px;
+      background: linear-gradient(
+        180deg,
+        rgba(30, 36, 54, 0.72) 0%,
+        rgba(15, 19, 30, 0.80) 100%
+      );
+      backdrop-filter: blur(32px) saturate(210%);
+      -webkit-backdrop-filter: blur(32px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.30),
+        0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    html.ios-glass .metric-box,
+    html.ios-glass .sheet-btn,
+    html.ios-glass .audio-option {
+      background: rgba(255, 255, 255, 0.065);
+      border-color: rgba(255, 255, 255, 0.13);
+      border-radius: 15px;
+    }
+    html.ios-glass .toast {
+      background: rgba(28, 34, 50, 0.76);
+      backdrop-filter: blur(24px) saturate(190%);
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.30),
+        0 12px 32px rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
@@ -1302,7 +1627,7 @@
     </main>
   </div>
 
-  <section class="dock">
+  <section id="dock" class="dock hidden">
     <div class="now-row">
       <div id="nowLogo" class="now-logo">TV</div>
       <div class="now-text">
@@ -1363,6 +1688,7 @@
     let activeGroup = "__ALL__";
     let agendaData = null;
     let agendaLoading = false;
+    let liveScores = {};
     let activeDayId = "";
     let activeSport = "__ALL__";
     let onlyPlayable = true;
@@ -1586,15 +1912,33 @@
         const isEvPlaying = isPlayingAny && playChs.some(c => c.id === activeId);
         const nowFlag = isMatchLikelyNow(ev);
         const compText = [ev.competition, ev.round].filter(Boolean).join(" · ");
+        const sc = liveScores[ev.uid] || null;
+
+        let scoreBadgeHtml = "";
+        if (sc && sc.badge) {
+          if (sc.state === "in") {
+            scoreBadgeHtml = `<span class="score-badge live"><span class="score-dot"></span>${escapeHtml(sc.badge)}</span>`;
+          } else if (sc.state === "post") {
+            scoreBadgeHtml = `<span class="score-badge final">${escapeHtml(sc.badge)}</span>`;
+          }
+        }
 
         let teamsHtml = "";
         if (ev.type === "match" && ev.away) {
           const hLogo = ev.home_logo ? `<img class="team-logo" src="${escapeHtml(ev.home_logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
           const aLogo = ev.away_logo ? `<img class="team-logo" src="${escapeHtml(ev.away_logo)}" loading="lazy" alt="" onerror="this.remove()">` : "";
+          const scoreCls = sc ? (sc.state === "in" ? "live" : "final") : "";
+          const hScoreHtml = sc ? `<span class="score-pill ${scoreCls}">${escapeHtml(sc.home_score)}</span>` : "";
+          const aScoreHtml = sc ? `<span class="score-pill ${scoreCls}">${escapeHtml(sc.away_score)}</span>` : "";
           teamsHtml = `
-            <span class="team-part">${hLogo}<span>${escapeHtml(ev.home)}</span></span>
-            <span class="match-vs">vs</span>
-            <span class="team-part">${aLogo}<span>${escapeHtml(ev.away)}</span></span>
+            <div class="team-row">
+              <span class="team-part">${hLogo}<span class="team-name">${escapeHtml(ev.home)}</span></span>
+              ${hScoreHtml}
+            </div>
+            <div class="team-row">
+              <span class="team-part">${aLogo}<span class="team-name">${escapeHtml(ev.away)}</span></span>
+              ${aScoreHtml}
+            </div>
           `;
         } else {
           teamsHtml = `<span>${escapeHtml(ev.title)}</span>`;
@@ -1606,8 +1950,9 @@
           const opts = c.options_count > 1 ? `<span class="play-ch-opts">${c.options_count} opc</span>` : "";
           return `
             <button class="play-ch-btn ${cur ? "active" : ""}" type="button" onclick="playChannel('${escapeHtml(c.id)}')">
+              <span class="play-ch-icon" aria-hidden="true">▶</span>
               ${logo}
-              <span>▶ ${escapeHtml(c.name)}</span>
+              <span>${escapeHtml(c.name)}</span>
               ${opts}
             </button>
           `;
@@ -1617,11 +1962,13 @@
           ? otherChs.slice(0, 3).map(n => `<span class="other-ch-tag">${escapeHtml(n)}</span>`).join("")
           : "";
 
+        const isLiveCard = Boolean((sc && sc.state === "in") || (!sc && nowFlag));
         return `
-          <article class="match-card ${isEvPlaying ? "playing" : ""} ${!ev.has_playable ? "unavailable" : ""}">
+          <article class="match-card ${isLiveCard ? "live" : ""} ${isEvPlaying ? "playing" : ""} ${!ev.has_playable ? "unavailable" : ""}">
             <div class="match-meta">
               <div class="match-meta-left">
-                <span class="match-time ${nowFlag ? "now" : ""}">${escapeHtml(ev.time || "--:--")}</span>
+                <span class="match-time ${isLiveCard ? "now" : ""}">${escapeHtml(ev.time || "--:--")}</span>
+                ${scoreBadgeHtml}
                 <span class="match-comp">${escapeHtml(compText)}</span>
               </div>
               <span class="match-sport">${escapeHtml(ev.sport)}</span>
@@ -1705,7 +2052,14 @@
       const pauseBtn = document.getElementById("pauseBtn");
       const sibWrap = document.getElementById("siblings");
 
-      if (st.channel && st.state !== "idle") {
+      const elApp = document.querySelector(".app");
+      const elDock = document.getElementById("dock");
+      const showDock = Boolean(st.channel && st.state !== "idle");
+      if (elDock) elDock.classList.toggle("hidden", !showDock);
+      if (elApp) elApp.classList.toggle("has-dock", showDock);
+      if (!showDock) closeAudioMenu();
+
+      if (showDock) {
         nowTitle.textContent = st.channel.name;
         nowLogo.innerHTML = st.channel.logo
           ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
@@ -1779,6 +2133,21 @@
         renderChips();
         renderAgenda();
       }
+      loadLiveScores(force);
+    }
+
+    async function loadLiveScores(force = false) {
+      if (document.hidden && !force) return;
+      if (currentView !== "agenda" && !force) return;
+      try {
+        const res = await api(force ? "/api/scores?force=1" : "/api/scores");
+        if (res && res.ok && res.scores) {
+          liveScores = res.scores;
+          if (currentView === "agenda") {
+            renderAgenda();
+          }
+        }
+      } catch (_) {}
     }
 
     async function pollStatus() {
@@ -2167,6 +2536,12 @@
       await Promise.all([loadChannels(), loadAgenda(false), pollStatus()]);
       setInterval(pollStatus, 1500);
       setInterval(() => loadAgenda(false), 10 * 60 * 1000);
+      setInterval(() => loadLiveScores(false), 45 * 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && currentView === "agenda") {
+          loadLiveScores(false);
+        }
+      });
     })();
   </script>
 </body>
