@@ -1259,7 +1259,7 @@
     }
 
     html.ios-glass .app.has-dock {
-      padding-bottom: 225px;
+      padding-bottom: 165px;
     }
 
     /* Header cálido translúcido */
@@ -1798,26 +1798,6 @@
 
     <div id="siblings" class="siblings"></div>
 
-    <div class="controls">
-      <div id="audioDropdown" class="audio-dropdown" role="menu" aria-label="Pistas de audio">
-        <div class="audio-dd-head">
-          <span>Pistas de audio</span>
-          <span id="audioTrackCount" class="audio-dd-count"></span>
-        </div>
-        <div id="audioTrackList" class="audio-dd-list">
-          <div class="audio-dd-empty">Cargando pistas...</div>
-        </div>
-      </div>
-      <button class="ctrl-btn" onclick="zap(-1)" title="Canal anterior">CH −</button>
-      <button id="pauseBtn" class="ctrl-btn primary" onclick="togglePause()" title="Pausar / Reanudar">Pausa</button>
-      <button class="ctrl-btn stop" onclick="stopPlay()" title="Detener">Stop</button>
-      <button id="audioBtn" class="ctrl-btn" type="button" onclick="toggleAudioMenu(event)" aria-haspopup="true" aria-expanded="false" title="Elegir pista de audio">
-        <span>Audio</span>
-        <span class="audio-chevron" aria-hidden="true">▴</span>
-      </button>
-      <button class="ctrl-btn" onclick="zap(1)" title="Siguiente canal">CH +</button>
-    </div>
-
     <div class="vol-row">
       <button id="muteBtn" class="vol-btn" onclick="toggleMute()" title="Silenciar">🔊</button>
       <input id="volSlider" class="vol-slider" type="range" min="0" max="100" value="75">
@@ -2233,7 +2213,7 @@
         nowStatus.className = "now-status " + (
           st.state === "error" ? "error" : st.state === "connecting" ? "connecting" : "live"
         );
-        pauseBtn.textContent = st.state === "paused" ? "Seguir" : "Pausa";
+        if (pauseBtn) pauseBtn.textContent = st.state === "paused" ? "Seguir" : "Pausa";
 
         if (st.siblings && st.siblings.length > 1) {
           sibWrap.innerHTML = st.siblings.map((s, idx) => {
@@ -2252,7 +2232,7 @@
           ? "Toca un canal para lanzarlo en la tele"
           : "Motor Ace Stream no responde";
         nowStatus.className = "now-status " + (st.acestream_ok ? "" : "error");
-        pauseBtn.textContent = "Pausa";
+        if (pauseBtn) pauseBtn.textContent = "Pausa";
         sibWrap.innerHTML = "";
       }
 
@@ -2353,9 +2333,11 @@
     function closeAudioMenu() {
       if (!audioMenuOpen) return;
       audioMenuOpen = false;
-      elAudioDropdown.classList.remove("open");
-      elAudioBtn.classList.remove("audio-open");
-      elAudioBtn.setAttribute("aria-expanded", "false");
+      if (elAudioDropdown) elAudioDropdown.classList.remove("open");
+      if (elAudioBtn) {
+        elAudioBtn.classList.remove("audio-open");
+        elAudioBtn.setAttribute("aria-expanded", "false");
+      }
     }
 
     async function toggleAudioMenu(ev) {
