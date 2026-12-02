@@ -2430,13 +2430,17 @@
 
     function paintAutoSuspendRing(remainingSec, totalSec) {
       const clamped = Math.max(0, Math.ceil(remainingSec));
-      const total = Math.max(1, totalSec || 60);
+      const total = Math.max(1, totalSec || 180);
       const ratio = Math.max(0, Math.min(1, remainingSec / total));
-      elAsCount.textContent = String(clamped);
+      const mins = Math.floor(clamped / 60);
+      const secs = clamped % 60;
+      elAsCount.textContent = mins > 0 ? `${mins}:${String(secs).padStart(2, "0")}` : String(clamped);
+      const unitEl = elAutoSuspendOverlay.querySelector(".as-count-unit");
+      if (unitEl) unitEl.textContent = mins > 0 ? "restantes" : "segundos";
       elAsRingFg.style.strokeDasharray = AS_RING_CIRCUMFERENCE.toFixed(2);
       elAsRingFg.style.strokeDashoffset = (AS_RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2);
-      elAutoSuspendOverlay.classList.toggle("urgent", clamped <= 20 && clamped > 10);
-      elAutoSuspendOverlay.classList.toggle("critical", clamped <= 10);
+      elAutoSuspendOverlay.classList.toggle("urgent", clamped <= 30 && clamped > 15);
+      elAutoSuspendOverlay.classList.toggle("critical", clamped <= 15);
     }
 
     function stopAutoSuspendLocalTick() {
@@ -2797,7 +2801,7 @@
     elTestAutoSuspendBtn.addEventListener("click", async () => {
       closePowerModal();
       try {
-        const res = await api("/api/auto-suspend/test", "POST", { grace_seconds: 0, warning_seconds: 60 });
+        const res = await api("/api/auto-suspend/test", "POST", { grace_seconds: 0, warning_seconds: 180 });
         if (res && res.ok) {
           await pollStatus();
         }

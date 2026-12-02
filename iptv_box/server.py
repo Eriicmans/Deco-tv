@@ -47,8 +47,8 @@ PORT = int(os.environ.get("IPTV_PORT", "8080"))
 
 # Auto-suspensión tras finalizar el partido:
 # 29 minutos (1740s) de espera post-partido + 1 minuto (60s) de aviso en pantalla y móvil.
-AUTO_SUSPEND_GRACE_SECONDS = int(os.environ.get("IPTV_POST_MATCH_GRACE_SECS", "1740"))
-AUTO_SUSPEND_WARNING_SECONDS = int(os.environ.get("IPTV_POST_MATCH_WARN_SECS", "60"))
+AUTO_SUSPEND_GRACE_SECONDS = int(os.environ.get("IPTV_POST_MATCH_GRACE_SECS", "1620"))
+AUTO_SUSPEND_WARNING_SECONDS = int(os.environ.get("IPTV_POST_MATCH_WARN_SECS", "180"))
 AUTO_SUSPEND_SCORE_POLL_INTERVAL = 20.0
 
 EXTINF_ATTR_RE = re.compile(r'([\w-]+)="([^"]*)"')
@@ -530,6 +530,7 @@ class IPTVController:
         self.auto_suspend_cancelled_uid: str = ""
         self.last_post_match_check: float = 0.0
         self.last_suspend_osd_sec: int = -1
+        self._osd_sock: Optional[socket.socket] = None
 
         self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self.monitor_thread.start()
@@ -710,6 +711,7 @@ class IPTVController:
         return None
 
     def _kill_mpv_locked(self) -> None:
+        self._close_osd_sock_locked()
         proc = self.mpv_proc
         self.mpv_proc = None
         if proc is not None and proc.poll() is None:
@@ -1174,44 +1176,115 @@ class IPTVController:
     def _ass_escape(text: str) -> str:
         return (text or "").replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
 
+    @staticmethod
+    def _ass_rounded_rect(x1: int, y1: int, x2: int, y2: int, r: int) -> str:
+        """Dibuja un rectángulo con esquinas redondeadas en sintaxis vectorial ASS."""
+        r = min(r, max(0, (x2 - x1) // 2), max(0, (y2 - y1) // 2))
+        k = int(round(r * 0.55228))
+        return (
+            f"m {x1 + r} {y1} "
+            f"l {x2 - r} {y1} "
+            f"b {x2 - r + k} {y1} {x2} {y1 + r - k} {x2} {y1 + r} "
+            f"l {x2} {y2 - r} "
+            f"b {x2} {y2 - r + k} {x2 - r + k} {y2} {x2 - r} {y2} "
+            f"l {x1 + r} {y2} "
+            f"b {x1 + r - k} {y2} {x1} {y2 - r + k} {x1} {y2 - r} "
+            f"l {x1} {y1 + r} "
+            f"b {x1} {y1 + r - k} {x1 + r - k} {y1} {x1 + r} {y1}"
+        )
+
+    def _close_osd_sock_locked(self) -> None:
+        sock = self._osd_sock
+        self._osd_sock = None
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+
+    def _send_osd_overlay_locked(self, payload: Dict[str, Any]) -> bool:
+        if not MPV_SOCK.exists():
+            self._close_osd_sock_locked()
+            return False
+        raw = (json.dumps({"command": payload}) + "\n").encode("utf-8")
+        for _ in range(2):
+            try:
+                if self._osd_sock is None:
+                    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    s.settimeout(0.5)
+                    s.connect(str(MPV_SOCK))
+                    self._osd_sock = s
+                self._osd_sock.sendall(raw)
+                buf = b""
+                while b"\n" not in buf:
+                    chunk = self._osd_sock.recv(4096)
+                    if not chunk:
+                        raise OSError("EOF")
+                    buf += chunk
+                return True
+            except Exception:
+                self._close_osd_sock_locked()
+        return False
+
     def _clear_suspend_osd_locked(self) -> None:
-        if self.mpv_proc is not None:
-            self.mpv_command(["set_property", "osd-back-color", "#00000000"], timeout=0.4)
-            self.mpv_command(["set_property", "osd-margin-y", 22], timeout=0.4)
-            self.mpv_command(["show-text", "", "1"], timeout=0.4)
+        if self._osd_sock is not None:
+            self._send_osd_overlay_locked({"name": "osd-overlay", "id": 1, "format": "none", "data": ""})
+        self._close_osd_sock_locked()
 
     def _show_suspend_osd_locked(self, remaining: int, total: int, reason: str) -> None:
         if self.mpv_proc is None:
             return
         total = max(1, total)
         ratio = max(0.0, min(1.0, remaining / float(total)))
-        critical = remaining <= 15
+        critical = remaining <= 30
 
-        # Colores ASS en formato BGR (&HBBGGRR&)
-        accent_bgr = "&H7171F8&" if critical else "&HFAA560&"
-        eyebrow_bgr = "&HA5A5FC&" if critical else "&HFDC593&"
+        # Paleta cálida amable estilo Apple TV / Smart TV (colores ASS en BGR: &HBBGGRR&)
+        accent_bgr = "&H7171F8&" if critical else "&H8FC6F3&"      # coral suave / dorado cálido #f3c68f
+        pill_text_bgr = "&HFFFFFF&" if critical else "&H12181C&"   # blanco / oscuro cálido #1c1812
+        border_bgr = "&H808AF4&" if critical else "&HE8F8FF&"      # borde coral / crema cálido
+        border_alpha = "&H70&" if critical else "&HBE&"
 
         mins, secs = divmod(remaining, 60)
         t_str = f"{mins}:{secs:02d}" if mins else f"{secs}s"
-        reason_clean = self._ass_escape(reason[:56]) if reason else "Partido finalizado"
+        reason_clean = self._ass_escape(reason[:58]) if reason else "El partido ha terminado"
+        sub_line = f"{reason_clean} · El deco entrará en reposo pronto"
 
-        # Barra de progreso visual compacta (24 bloques)
-        bar_len = 24
-        filled = max(1, int(round(bar_len * ratio)))
-        bar_filled = "━" * filled
-        bar_empty = "━" * (bar_len - filled)
+        # Tarjeta flotante redondeada en la parte inferior-central (1040x194 en 1920x1080)
+        card_path = self._ass_rounded_rect(440, 822, 1480, 1016, 28)
+        pill_path = self._ass_rounded_rect(1262, 850, 1436, 922, 36)
+        bar_x1, bar_x2, bar_y1, bar_y2 = 486, 1436, 946, 954
+        bar_track = self._ass_rounded_rect(bar_x1, bar_y1, bar_x2, bar_y2, 4)
+        fill_w = max(8, int(round((bar_x2 - bar_x1) * ratio)))
+        bar_fill = self._ass_rounded_rect(bar_x1, bar_y1, bar_x1 + fill_w, bar_y2, 4)
 
-        # Banner compacto centrado abajo (\an2) sobre caja oscura semitransparente (sin tapar todo el partido)
-        ass_msg = (
-            "${osd-ass-cc/0}"
-            f"{{\\an2\\bord1.5\\shad0\\3c&H000000&\\fs18\\b1\\1c{eyebrow_bgr}}}  {reason_clean.upper()}  \\N"
-            f"{{\\fs30\\b1\\1c&HFFFFFF&}}  Suspensión automática en {{\\1c{accent_bgr}}}{t_str}{{\\1c&HFFFFFF&}}  \\N"
-            f"{{\\fs18\\b0\\1c{accent_bgr}}}{bar_filled}{{\\1c&H555555&}}{bar_empty}\\N"
-            "{\\fs17\\b0\\1c&HDCDCE0&}  Pulsa en cualquier sitio del mando móvil para cancelar  "
+        lines = [
+            # Tarjeta cálida translúcida con esquinas redondeadas (sin tapar el partido)
+            f"{{\\an7\\pos(0,0)\\bord2\\shad0\\1c&H141A1E&\\1a&H16&\\3c{border_bgr}\\3a{border_alpha}\\p1}}{card_path}{{\\p0}}",
+            # Cápsula redondeada del temporizador a la derecha
+            f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{accent_bgr}\\1a&H0A&\\p1}}{pill_path}{{\\p0}}",
+            # Carril de barra de progreso fina
+            f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HF7FBFC&\\1a&HD8&\\p1}}{bar_track}{{\\p0}}",
+            # Barra de progreso decreciente
+            f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{accent_bgr}\\1a&H0C&\\p1}}{bar_fill}{{\\p0}}",
+            # Título cercano y amable
+            "{\\an4\\pos(486,870)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c&HF7FBFC&}¿Sigues ahí?",
+            # Subtítulo suave
+            f"{{\\an4\\pos(486,912)\\fnDejaVu Sans\\fs21\\b0\\bord0\\shad0\\1c&HB8C2CC&}}{sub_line}",
+            # Tiempo dentro de la cápsula
+            f"{{\\an5\\pos(1349,886)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c{pill_text_bgr}}}{t_str}",
+            # Pie amable
+            "{\\an4\\pos(486,982)\\fnDejaVu Sans\\fs19\\b0\\bord0\\shad0\\1c&H9AB0C4&}Toca en cualquier parte de tu móvil para seguir viendo",
+        ]
+        self._send_osd_overlay_locked(
+            {
+                "name": "osd-overlay",
+                "id": 1,
+                "format": "ass-events",
+                "data": "\n".join(lines),
+                "res_x": 1920,
+                "res_y": 1080,
+            }
         )
-        self.mpv_command(["set_property", "osd-back-color", "#DC10141E"], timeout=0.4)
-        self.mpv_command(["set_property", "osd-margin-y", 56], timeout=0.4)
-        self.mpv_command(["expand-properties", "show-text", ass_msg, "2800"], timeout=0.4)
 
     def _reset_auto_suspend_locked(self) -> None:
         was_warning = self.auto_suspend_phase == "warning"

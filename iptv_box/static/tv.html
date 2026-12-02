@@ -503,72 +503,92 @@
     .tv-suspend-overlay {
       position: fixed;
       left: 50%;
-      bottom: 44px;
+      bottom: 42px;
       transform: translateX(-50%);
       z-index: 90;
       display: none;
-      width: min(760px, calc(100vw - 64px));
+      width: min(820px, calc(100vw - 64px));
       pointer-events: none;
-      text-align: center;
     }
     .tv-suspend-overlay.open { display: block; }
     .tv-suspend-card {
-      padding: 26px 36px;
-      border-radius: 22px;
-      background: rgba(14, 18, 28, 0.90);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+      padding: 24px 30px;
+      border-radius: 26px;
+      background: rgba(30, 26, 20, 0.92);
+      border: 1px solid rgba(255, 248, 232, 0.18);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 250, 240, 0.20),
+        0 22px 54px rgba(0, 0, 0, 0.70);
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 10px;
+      gap: 14px;
     }
-    .tv-suspend-eyebrow {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: #93c5fd;
+    .tv-suspend-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .tv-suspend-texts {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      text-align: left;
     }
     .tv-suspend-title {
       font-size: 30px;
-      font-weight: 800;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       margin: 0;
-      color: #ffffff;
+      color: #fcfbf7;
+    }
+    .tv-suspend-reason {
+      font-size: 17px;
+      color: rgba(252, 251, 247, 0.72);
+      margin: 0;
     }
     .tv-suspend-count {
-      font-size: 54px;
+      flex-shrink: 0;
+      min-width: 112px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: #f3c68f;
+      color: #1c1812;
+      font-size: 30px;
       font-weight: 800;
       line-height: 1;
-      color: #60a5fa;
+      text-align: center;
       font-variant-numeric: tabular-nums;
-      margin: 2px 0;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     }
-    .tv-suspend-overlay.critical .tv-suspend-count { color: #f87171; }
-    .tv-suspend-overlay.critical .tv-suspend-eyebrow { color: #fca5a5; }
+    .tv-suspend-overlay.critical .tv-suspend-count {
+      background: #f87171;
+      color: #ffffff;
+    }
     .tv-suspend-overlay.critical .tv-suspend-card { border-color: rgba(248, 113, 113, 0.45); }
     .tv-suspend-bar-track {
       width: 100%;
-      height: 8px;
+      height: 7px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 250, 240, 0.14);
       overflow: hidden;
-      margin: 2px 0 4px;
     }
     .tv-suspend-bar-fill {
       height: 100%;
       width: 100%;
       border-radius: 999px;
-      background: #60a5fa;
+      background: #f3c68f;
       transition: width 0.5s linear, background-color 0.25s ease;
     }
     .tv-suspend-overlay.critical .tv-suspend-bar-fill { background: #f87171; }
     .tv-suspend-sub {
-      font-size: 17px;
-      color: rgba(226, 232, 240, 0.85);
+      font-size: 16px;
+      color: rgba(252, 251, 247, 0.62);
       margin: 0;
+      text-align: left;
     }
   </style>
 </head>
@@ -581,11 +601,15 @@
 
   <div id="tvSuspendOverlay" class="tv-suspend-overlay" aria-live="polite">
     <div class="tv-suspend-card">
-      <div class="tv-suspend-eyebrow">Partido finalizado</div>
-      <h2 class="tv-suspend-title">Suspendiendo Deco TV</h2>
-      <div id="tvSuspendCount" class="tv-suspend-count">60s</div>
+      <div class="tv-suspend-top">
+        <div class="tv-suspend-texts">
+          <h2 class="tv-suspend-title">¿Sigues ahí?</h2>
+          <p id="tvSuspendReason" class="tv-suspend-reason">El partido ha terminado · El deco entrará en reposo pronto</p>
+        </div>
+        <div id="tvSuspendCount" class="tv-suspend-count">3:00</div>
+      </div>
       <div class="tv-suspend-bar-track"><div id="tvSuspendBar" class="tv-suspend-bar-fill"></div></div>
-      <p id="tvSuspendSub" class="tv-suspend-sub">Pulsa en cualquier sitio del mando móvil para cancelar</p>
+      <p id="tvSuspendSub" class="tv-suspend-sub">Toca en cualquier parte de tu móvil para seguir viendo</p>
     </div>
   </div>
 
@@ -852,16 +876,22 @@
         const asInfo = st.auto_suspend || {};
         if (asInfo.phase === "warning") {
           const rem = Math.max(0, Number(asInfo.remaining_seconds) || 0);
-          const totalWarn = Math.max(1, Number(asInfo.warning_seconds) || 60);
+          const totalWarn = Math.max(1, Number(asInfo.warning_seconds) || 180);
           const pct = Math.max(0, Math.min(100, (rem / totalWarn) * 100));
-          document.getElementById("tvSuspendCount").textContent = `${rem}s`;
+          const mins = Math.floor(rem / 60);
+          const secs = rem % 60;
+          const timeText = mins > 0 ? `${mins}:${String(secs).padStart(2, "0")}` : `${secs}s`;
+          document.getElementById("tvSuspendCount").textContent = timeText;
           const barEl = document.getElementById("tvSuspendBar");
           if (barEl) barEl.style.width = `${pct}%`;
-          const reasonTxt = asInfo.reason ? `${asInfo.reason} · ` : "";
-          document.getElementById("tvSuspendSub").textContent =
-            `${reasonTxt}Pulsa en cualquier sitio del mando móvil para cancelar`;
+          const reasonEl = document.getElementById("tvSuspendReason");
+          if (reasonEl) {
+            reasonEl.textContent = asInfo.reason
+              ? `${asInfo.reason} · El deco entrará en reposo pronto`
+              : "El partido ha terminado · El deco entrará en reposo pronto";
+          }
           tvSuspendEl.classList.add("open");
-          tvSuspendEl.classList.toggle("critical", rem <= 15);
+          tvSuspendEl.classList.toggle("critical", rem <= 30);
         } else {
           tvSuspendEl.classList.remove("open", "critical");
         }
