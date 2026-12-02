@@ -548,6 +548,22 @@
       margin: 6px 0;
     }
     .tv-suspend-overlay.critical .tv-suspend-count { color: #f87171; }
+    .tv-suspend-bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      margin: 4px 0 8px;
+    }
+    .tv-suspend-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: #60a5fa;
+      transition: width 0.5s linear, background-color 0.25s ease;
+    }
+    .tv-suspend-overlay.critical .tv-suspend-bar-fill { background: #f87171; }
     .tv-suspend-sub {
       font-size: 20px;
       color: rgba(226, 232, 240, 0.82);
@@ -567,6 +583,7 @@
       <div class="tv-suspend-eyebrow">Partido finalizado</div>
       <h2 class="tv-suspend-title">Suspendiendo Deco TV</h2>
       <div id="tvSuspendCount" class="tv-suspend-count">60s</div>
+      <div class="tv-suspend-bar-track"><div id="tvSuspendBar" class="tv-suspend-bar-fill"></div></div>
       <p id="tvSuspendSub" class="tv-suspend-sub">Pulsa en cualquier sitio del mando móvil para cancelar</p>
     </div>
   </div>
@@ -834,7 +851,11 @@
         const asInfo = st.auto_suspend || {};
         if (asInfo.phase === "warning") {
           const rem = Math.max(0, Number(asInfo.remaining_seconds) || 0);
+          const totalWarn = Math.max(1, Number(asInfo.warning_seconds) || 60);
+          const pct = Math.max(0, Math.min(100, (rem / totalWarn) * 100));
           document.getElementById("tvSuspendCount").textContent = `${rem}s`;
+          const barEl = document.getElementById("tvSuspendBar");
+          if (barEl) barEl.style.width = `${pct}%`;
           const reasonTxt = asInfo.reason ? `${asInfo.reason} · ` : "";
           document.getElementById("tvSuspendSub").textContent =
             `${reasonTxt}Pulsa en cualquier sitio del mando móvil para cancelar`;

@@ -683,7 +683,7 @@ class IPTVController:
         return info
 
     # ---------- Control mpv por IPC ----------
-    def mpv_command(self, cmd: List[Any], timeout: float = 0.8) -> Optional[Dict[str, Any]]:
+    def mpv_command(self, cmd: Any, timeout: float = 0.8) -> Optional[Dict[str, Any]]:
         if not MPV_SOCK.exists():
             return None
         try:
@@ -1170,13 +1170,97 @@ class IPTVController:
             log.info("Lista canales.m3u desactualizada (>2h); refrescando automáticamente...")
             threading.Thread(target=self.refresh_channels_remote, daemon=True).start()
 
+    @staticmethod
+    def _ass_escape(text: str) -> str:
+        return (text or "").replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+
+    @staticmethod
+    def _ass_rounded_rect(x1: int, y1: int, x2: int, y2: int, r: int) -> str:
+        """Dibuja un rectángulo con esquinas redondeadas en sintaxis vectorial ASS."""
+        k = int(round(r * 0.55228))
+        return (
+            f"m {x1 + r} {y1} "
+            f"l {x2 - r} {y1} "
+            f"b {x2 - r + k} {y1} {x2} {y1 + r - k} {x2} {y1 + r} "
+            f"l {x2} {y2 - r} "
+            f"b {x2} {y2 - r + k} {x2 - r + k} {y2} {x2 - r} {y2} "
+            f"l {x1 + r} {y2} "
+            f"b {x1 + r - k} {y2} {x1} {y2 - r + k} {x1} {y2 - r} "
+            f"l {x1} {y1 + r} "
+            f"b {x1} {y1 + r - k} {x1 + r - k} {y1} {x1 + r} {y1}"
+        )
+
+    def _clear_suspend_osd_locked(self) -> None:
+        if self.mpv_proc is not None:
+            self.mpv_command(
+                {"name": "osd-overlay", "id": 1, "format": "none", "data": ""},
+                timeout=0.4,
+            )
+
+    def _show_suspend_osd_locked(self, remaining: int, total: int, reason: str) -> None:
+        if self.mpv_proc is None:
+            return
+        total = max(1, total)
+        ratio = max(0.0, min(1.0, remaining / float(total)))
+        critical = remaining <= 15
+
+        # Colores ASS en formato BGR (&HBBGGRR&)
+        accent_bgr = "&H7171F8&" if critical else "&HFAA560&"
+        eyebrow_bgr = "&HA5A5FC&" if critical else "&HFDC593&"
+        border_bgr = "&H7171F8&" if critical else "&HFFFFFF&"
+        border_alpha = "&H60&" if critical else "&HB8&"
+
+        mins, secs = divmod(remaining, 60)
+        t_str = f"{mins}:{secs:02d}" if mins else f"{secs}s"
+        reason_clean = self._ass_escape(reason[:64]) if reason else "Partido finalizado"
+
+        # Coordenadas centradas en lienzo 1920x1080
+        card_path = self._ass_rounded_rect(470, 310, 1450, 770, 28)
+        bar_x1, bar_x2, bar_y1, bar_y2 = 570, 1350, 628, 642
+        bar_track = self._ass_rounded_rect(bar_x1, bar_y1, bar_x2, bar_y2, 7)
+        fill_w = max(14, int(round((bar_x2 - bar_x1) * ratio)))
+        bar_fill = self._ass_rounded_rect(bar_x1, bar_y1, bar_x1 + fill_w, bar_y2, 7)
+
+        lines = [
+            # Velo oscuro en toda la pantalla para resaltar el aviso estilo Smart TV
+            "{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H78&\\p1}m 0 0 l 1920 0 l 1920 1080 l 0 1080{\\p0}",
+            # Tarjeta central con esquinas redondeadas y borde sutil
+            f"{{\\an7\\pos(0,0)\\bord2.5\\shad0\\1c&H1D1510&\\1a&H14&\\3c{border_bgr}\\3a{border_alpha}\\p1}}{card_path}{{\\p0}}",
+            # Carril de la barra de progreso
+            f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HFFFFFF&\\1a&HD6&\\p1}}{bar_track}{{\\p0}}",
+            # Relleno decreciente de la barra de progreso
+            f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{accent_bgr}\\1a&H10&\\p1}}{bar_fill}{{\\p0}}",
+            # Etiqueta superior (motivo)
+            f"{{\\an5\\pos(960,378)\\fnDejaVu Sans\\fs24\\b1\\bord0\\shad0\\1c{eyebrow_bgr}}}{reason_clean.upper()}",
+            # Título principal
+            "{\\an5\\pos(960,438)\\fnDejaVu Sans\\fs42\\b1\\bord0\\shad0\\1c&HFFFFFF&}El Deco TV se suspenderá automáticamente",
+            # Cuenta atrás gigante
+            f"{{\\an5\\pos(960,542)\\fnDejaVu Sans\\fs96\\b1\\bord0\\shad0\\1c{accent_bgr}}}{t_str}",
+            # Instrucción inferior
+            "{\\an5\\pos(960,702)\\fnDejaVu Sans\\fs25\\b0\\bord0\\shad0\\1c&HE0E0E4&}Pulsa en cualquier sitio del mando móvil para cancelar",
+        ]
+        self.mpv_command(
+            {
+                "name": "osd-overlay",
+                "id": 1,
+                "format": "ass-events",
+                "data": "\n".join(lines),
+                "res_x": 1920,
+                "res_y": 1080,
+            },
+            timeout=0.4,
+        )
+
     def _reset_auto_suspend_locked(self) -> None:
+        was_warning = self.auto_suspend_phase == "warning"
         self.auto_suspend_phase = "off"
         self.auto_suspend_warn_at = 0.0
         self.auto_suspend_deadline = 0.0
         self.auto_suspend_reason = ""
         self.auto_suspend_test_mode = False
         self.last_suspend_osd_sec = -1
+        if was_warning:
+            self._clear_suspend_osd_locked()
 
     def cancel_auto_suspend(self) -> Dict[str, Any]:
         with self.lock:
@@ -1314,14 +1398,12 @@ class IPTVController:
                     remaining = max(1, int(math.ceil(self.auto_suspend_deadline - now)))
                     if remaining != self.last_suspend_osd_sec:
                         self.last_suspend_osd_sec = remaining
-                        if self.mpv_proc is not None:
-                            mins, secs = divmod(remaining, 60)
-                            t_str = f"{mins}:{secs:02d}" if mins else f"{secs}s"
-                            osd_msg = (
-                                f"Partido finalizado · Suspendiendo Deco TV en {t_str}\n"
-                                "Pulsa en cualquier sitio del mando móvil para cancelar"
-                            )
-                            self.mpv_command(["show-text", osd_msg, "2200"], timeout=0.4)
+                        total_warn = max(
+                            1,
+                            int(round(self.auto_suspend_deadline - self.auto_suspend_warn_at))
+                            or AUTO_SUSPEND_WARNING_SECONDS,
+                        )
+                        self._show_suspend_osd_locked(remaining, total_warn, self.auto_suspend_reason)
 
         if should_check_event is not None:
             finished_title = self._is_current_match_finished(should_check_event)
