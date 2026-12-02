@@ -1950,10 +1950,6 @@
         <strong>Suspender (recomendado)</strong>
         <span>Sin calor y consumo mínimo (~1–2 W). Despierta haciendo clic en el ratón USB.</span>
       </button>
-      <button id="testAutoSuspendBtn" class="sheet-btn test-auto" type="button">
-        <strong>Probar aviso de auto-suspensión ahora (60s)</strong>
-        <span>Lanza al instante el aviso en la TV y el difuminado en el móvil; si no cancelas, suspende el Deco TV.</span>
-      </button>
       <button id="poweroffActionBtn" class="sheet-btn danger" type="button">
         <strong>Apagar del todo</strong>
         <span>Apagado completo. Para encenderlo tendrás que pulsar el botón físico del portátil.</span>
@@ -2015,7 +2011,6 @@
     const elPowerBtn = document.getElementById("powerBtn");
     const elPowerModal = document.getElementById("powerModal");
     const elSuspendActionBtn = document.getElementById("suspendActionBtn");
-    const elTestAutoSuspendBtn = document.getElementById("testAutoSuspendBtn");
     const elPoweroffActionBtn = document.getElementById("poweroffActionBtn");
     const elCancelPowerBtn = document.getElementById("cancelPowerBtn");
     const elAutoSuspendOverlay = document.getElementById("autoSuspendOverlay");
@@ -2796,18 +2791,6 @@
       try {
         await api("/api/suspend", "POST", {});
       } catch (_) {}
-    });
-
-    elTestAutoSuspendBtn.addEventListener("click", async () => {
-      closePowerModal();
-      try {
-        const res = await api("/api/auto-suspend/test", "POST", { grace_seconds: 0, warning_seconds: 180 });
-        if (res && res.ok) {
-          await pollStatus();
-        }
-      } catch (_) {
-        showToast("No se pudo iniciar la prueba");
-      }
     });
 
     elAutoSuspendOverlay.addEventListener("click", cancelAutoSuspendFromOverlay);

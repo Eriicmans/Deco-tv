@@ -1249,16 +1249,16 @@ class IPTVController:
         reason_clean = self._ass_escape(reason[:58]) if reason else "El partido ha terminado"
         sub_line = f"{reason_clean} · El deco entrará en reposo pronto"
 
-        # Tarjeta flotante redondeada en la parte inferior-central (1040x194 en 1920x1080)
-        card_path = self._ass_rounded_rect(440, 822, 1480, 1016, 28)
-        pill_path = self._ass_rounded_rect(1262, 850, 1436, 922, 36)
-        bar_x1, bar_x2, bar_y1, bar_y2 = 486, 1436, 946, 954
+        # Tarjeta flotante redondeada centrada en la pantalla (1040x194 en 1920x1080)
+        card_path = self._ass_rounded_rect(440, 443, 1480, 637, 28)
+        pill_path = self._ass_rounded_rect(1262, 471, 1436, 543, 36)
+        bar_x1, bar_x2, bar_y1, bar_y2 = 486, 1436, 567, 575
         bar_track = self._ass_rounded_rect(bar_x1, bar_y1, bar_x2, bar_y2, 4)
         fill_w = max(8, int(round((bar_x2 - bar_x1) * ratio)))
         bar_fill = self._ass_rounded_rect(bar_x1, bar_y1, bar_x1 + fill_w, bar_y2, 4)
 
         lines = [
-            # Tarjeta cálida translúcida con esquinas redondeadas (sin tapar el partido)
+            # Tarjeta cálida translúcida con esquinas redondeadas
             f"{{\\an7\\pos(0,0)\\bord2\\shad0\\1c&H141A1E&\\1a&H16&\\3c{border_bgr}\\3a{border_alpha}\\p1}}{card_path}{{\\p0}}",
             # Cápsula redondeada del temporizador a la derecha
             f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{accent_bgr}\\1a&H0A&\\p1}}{pill_path}{{\\p0}}",
@@ -1267,13 +1267,13 @@ class IPTVController:
             # Barra de progreso decreciente
             f"{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{accent_bgr}\\1a&H0C&\\p1}}{bar_fill}{{\\p0}}",
             # Título cercano y amable
-            "{\\an4\\pos(486,870)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c&HF7FBFC&}¿Sigues ahí?",
+            "{\\an4\\pos(486,491)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c&HF7FBFC&}¿Sigues ahí?",
             # Subtítulo suave
-            f"{{\\an4\\pos(486,912)\\fnDejaVu Sans\\fs21\\b0\\bord0\\shad0\\1c&HB8C2CC&}}{sub_line}",
+            f"{{\\an4\\pos(486,533)\\fnDejaVu Sans\\fs21\\b0\\bord0\\shad0\\1c&HB8C2CC&}}{sub_line}",
             # Tiempo dentro de la cápsula
-            f"{{\\an5\\pos(1349,886)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c{pill_text_bgr}}}{t_str}",
+            f"{{\\an5\\pos(1349,507)\\fnDejaVu Sans\\fs34\\b1\\bord0\\shad0\\1c{pill_text_bgr}}}{t_str}",
             # Pie amable
-            "{\\an4\\pos(486,982)\\fnDejaVu Sans\\fs19\\b0\\bord0\\shad0\\1c&H9AB0C4&}Toca en cualquier parte de tu móvil para seguir viendo",
+            "{\\an4\\pos(486,603)\\fnDejaVu Sans\\fs19\\b0\\bord0\\shad0\\1c&H9AB0C4&}Toca en cualquier parte de tu móvil para seguir viendo",
         ]
         self._send_osd_overlay_locked(
             {
