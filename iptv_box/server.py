@@ -46,9 +46,8 @@ ACESTREAM_API = os.environ.get(
 PORT = int(os.environ.get("IPTV_PORT", "8080"))
 
 # Auto-suspensión tras finalizar el partido:
-# Fase de pruebas: 60s (1 min) de espera + 60s (1 min) de aviso en pantalla.
-# Cuando se confirme que funciona bien, cambiar el valor por defecto a "1740" (29 min).
-AUTO_SUSPEND_GRACE_SECONDS = int(os.environ.get("IPTV_POST_MATCH_GRACE_SECS", "60"))
+# 29 minutos (1740s) de espera post-partido + 1 minuto (60s) de aviso en pantalla y móvil.
+AUTO_SUSPEND_GRACE_SECONDS = int(os.environ.get("IPTV_POST_MATCH_GRACE_SECS", "1740"))
 AUTO_SUSPEND_WARNING_SECONDS = int(os.environ.get("IPTV_POST_MATCH_WARN_SECS", "60"))
 AUTO_SUSPEND_SCORE_POLL_INTERVAL = 20.0
 

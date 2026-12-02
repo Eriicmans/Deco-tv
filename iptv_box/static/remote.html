@@ -1951,8 +1951,8 @@
         <span>Sin calor y consumo mínimo (~1–2 W). Despierta haciendo clic en el ratón USB.</span>
       </button>
       <button id="testAutoSuspendBtn" class="sheet-btn test-auto" type="button">
-        <strong>Probar auto-suspensión (1 min + 1 min aviso)</strong>
-        <span>Simula el fin de partido para comprobar el aviso en TV y el difuminado del móvil.</span>
+        <strong>Probar aviso de auto-suspensión ahora (60s)</strong>
+        <span>Lanza al instante el aviso en la TV y el difuminado en el móvil; si no cancelas, suspende el Deco TV.</span>
       </button>
       <button id="poweroffActionBtn" class="sheet-btn danger" type="button">
         <strong>Apagar del todo</strong>
@@ -2797,12 +2797,8 @@
     elTestAutoSuspendBtn.addEventListener("click", async () => {
       closePowerModal();
       try {
-        const res = await api("/api/auto-suspend/test", "POST", {});
+        const res = await api("/api/auto-suspend/test", "POST", { grace_seconds: 0, warning_seconds: 60 });
         if (res && res.ok) {
-          const g = Number(res.grace_seconds) || 0;
-          const w = Number(res.warning_seconds) || 60;
-          const gTxt = g >= 60 ? `${Math.round(g / 60)} min` : `${g}s`;
-          showToast(`Prueba armada: aviso en ${gTxt} (+${w}s cuenta atrás)`);
           await pollStatus();
         }
       } catch (_) {
