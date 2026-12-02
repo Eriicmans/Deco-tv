@@ -718,6 +718,137 @@
       cursor: pointer;
     }
     .sheet-cancel:active { background: rgba(255, 255, 255, 0.06); }
+    .sheet-btn.test-auto {
+      border-color: rgba(168, 85, 247, 0.35);
+      background: rgba(168, 85, 247, 0.10);
+    }
+    .sheet-btn.test-auto strong { color: #d8b4fe; }
+
+    /* Full-screen blurred Auto-Suspend Warning Overlay */
+    .auto-suspend-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 24px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.72), rgba(5, 5, 8, 0.86));
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      animation: asFadeIn 0.28s ease-out;
+    }
+    .auto-suspend-overlay.open { display: flex; }
+    @keyframes asFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .as-card {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      pointer-events: none;
+    }
+    .as-ring-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: grid;
+      place-items: center;
+    }
+    .as-ring-svg {
+      width: 148px;
+      height: 148px;
+      transform: rotate(-90deg);
+      filter: drop-shadow(0 0 18px rgba(59, 130, 246, 0.32));
+    }
+    .as-ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.12);
+      stroke-width: 7;
+    }
+    .as-ring-fg {
+      fill: none;
+      stroke: #60a5fa;
+      stroke-width: 7;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;
+    }
+    .auto-suspend-overlay.urgent .as-ring-fg { stroke: #f59e0b; }
+    .auto-suspend-overlay.critical .as-ring-fg { stroke: #ef4444; }
+    .as-count-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .as-count {
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+    }
+    .as-count-unit {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(226, 232, 240, 0.65);
+    }
+    .as-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #93c5fd;
+    }
+    .auto-suspend-overlay.urgent .as-eyebrow { color: #fcd34d; }
+    .auto-suspend-overlay.critical .as-eyebrow { color: #fca5a5; }
+    .as-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .as-reason {
+      font-size: 14px;
+      color: rgba(226, 232, 240, 0.78);
+      line-height: 1.45;
+      max-width: 300px;
+      margin: 0;
+    }
+    .as-tap-pill {
+      margin-top: 12px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      animation: asPulse 2s ease-in-out infinite;
+    }
+    @keyframes asPulse {
+      0%, 100% { transform: scale(1); background: rgba(255, 255, 255, 0.12); }
+      50% { transform: scale(1.03); background: rgba(255, 255, 255, 0.19); }
+    }
 
     /* Performance Button & Collapsible Drawer */
     .icon-btn.perf.active {
@@ -1819,11 +1950,34 @@
         <strong>Suspender (recomendado)</strong>
         <span>Sin calor y consumo mínimo (~1–2 W). Despierta haciendo clic en el ratón USB.</span>
       </button>
+      <button id="testAutoSuspendBtn" class="sheet-btn test-auto" type="button">
+        <strong>Probar auto-suspensión (1 min + 1 min aviso)</strong>
+        <span>Simula el fin de partido para comprobar el aviso en TV y el difuminado del móvil.</span>
+      </button>
       <button id="poweroffActionBtn" class="sheet-btn danger" type="button">
         <strong>Apagar del todo</strong>
         <span>Apagado completo. Para encenderlo tendrás que pulsar el botón físico del portátil.</span>
       </button>
       <button id="cancelPowerBtn" class="sheet-cancel" type="button">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="autoSuspendOverlay" class="auto-suspend-overlay" role="alertdialog" aria-modal="true" aria-labelledby="asTitle">
+    <div class="as-card">
+      <div class="as-ring-wrap">
+        <svg class="as-ring-svg" viewBox="0 0 148 148" aria-hidden="true">
+          <circle class="as-ring-bg" cx="74" cy="74" r="64"></circle>
+          <circle id="asRingFg" class="as-ring-fg" cx="74" cy="74" r="64" stroke-dasharray="402.12" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="as-count-wrap">
+          <div id="asCount" class="as-count">60</div>
+          <div class="as-count-unit">segundos</div>
+        </div>
+      </div>
+      <div class="as-eyebrow">Partido finalizado</div>
+      <h2 id="asTitle" class="as-title">Suspendiendo Deco TV</h2>
+      <p id="asReason" class="as-reason">El partido ha terminado y el canal sigue abierto.</p>
+      <div class="as-tap-pill">Pulsa en cualquier sitio para cancelar la suspensión</div>
     </div>
   </div>
 
@@ -1861,8 +2015,18 @@
     const elPowerBtn = document.getElementById("powerBtn");
     const elPowerModal = document.getElementById("powerModal");
     const elSuspendActionBtn = document.getElementById("suspendActionBtn");
+    const elTestAutoSuspendBtn = document.getElementById("testAutoSuspendBtn");
     const elPoweroffActionBtn = document.getElementById("poweroffActionBtn");
     const elCancelPowerBtn = document.getElementById("cancelPowerBtn");
+    const elAutoSuspendOverlay = document.getElementById("autoSuspendOverlay");
+    const elAsRingFg = document.getElementById("asRingFg");
+    const elAsCount = document.getElementById("asCount");
+    const elAsReason = document.getElementById("asReason");
+    const AS_RING_CIRCUMFERENCE = 2 * Math.PI * 64;
+    let autoSuspendCancelling = false;
+    let autoSuspendDeadlineMs = 0;
+    let autoSuspendWarnTotal = 60;
+    let autoSuspendTickTimer = null;
     const elAudioBtn = document.getElementById("audioBtn");
     const elAudioDropdown = document.getElementById("audioDropdown");
     const elAudioTrackList = document.getElementById("audioTrackList");
@@ -2218,7 +2382,14 @@
           ? `<img src="${escapeHtml(st.channel.logo)}" alt="" onerror="this.remove()">`
           : escapeHtml(initials(st.channel.name));
         const baseMsg = st.message || (st.state === "playing" ? "En directo" : "Conectando...");
-        nowStatus.textContent = activeEv ? `${st.channel.name} · ${baseMsg}` : baseMsg;
+        const asInfo = st.auto_suspend || {};
+        let graceSuffix = "";
+        if (asInfo.phase === "grace" && asInfo.seconds_to_warning > 0) {
+          const s = asInfo.seconds_to_warning;
+          const lbl = s >= 60 ? `${Math.ceil(s / 60)} min` : `${s}s`;
+          graceSuffix = ` · Auto-suspensión en ${lbl}`;
+        }
+        nowStatus.textContent = (activeEv ? `${st.channel.name} · ${baseMsg}` : baseMsg) + graceSuffix;
         nowStatus.className = "now-status " + (
           st.state === "error" ? "error" : st.state === "connecting" ? "connecting" : "live"
         );
@@ -2253,6 +2424,68 @@
       elRefresh.classList.toggle("spinning", Boolean(st.refreshing));
       elHelpBtn.classList.toggle("active", Boolean(st.help_active));
       elHelpLabel.textContent = "Ayuda";
+
+      updateAutoSuspendUI(st.auto_suspend);
+    }
+
+    function paintAutoSuspendRing(remainingSec, totalSec) {
+      const clamped = Math.max(0, Math.ceil(remainingSec));
+      const total = Math.max(1, totalSec || 60);
+      const ratio = Math.max(0, Math.min(1, remainingSec / total));
+      elAsCount.textContent = String(clamped);
+      elAsRingFg.style.strokeDasharray = AS_RING_CIRCUMFERENCE.toFixed(2);
+      elAsRingFg.style.strokeDashoffset = (AS_RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2);
+      elAutoSuspendOverlay.classList.toggle("urgent", clamped <= 20 && clamped > 10);
+      elAutoSuspendOverlay.classList.toggle("critical", clamped <= 10);
+    }
+
+    function stopAutoSuspendLocalTick() {
+      if (autoSuspendTickTimer) {
+        clearInterval(autoSuspendTickTimer);
+        autoSuspendTickTimer = null;
+      }
+    }
+
+    function updateAutoSuspendUI(info) {
+      const isWarning = Boolean(info && info.phase === "warning" && !autoSuspendCancelling);
+      if (!isWarning) {
+        stopAutoSuspendLocalTick();
+        elAutoSuspendOverlay.classList.remove("open", "urgent", "critical");
+        return;
+      }
+
+      closePowerModal();
+      closeAudioMenu();
+      const rem = Math.max(0, Number(info.remaining_seconds) || 0);
+      autoSuspendWarnTotal = Math.max(1, Number(info.warning_seconds) || 60);
+      autoSuspendDeadlineMs = Date.now() + rem * 1000;
+
+      const reason = info.reason ? `${info.reason} ha terminado.` : "El partido ha terminado y el canal sigue abierto.";
+      elAsReason.textContent = reason;
+      paintAutoSuspendRing(rem, autoSuspendWarnTotal);
+      elAutoSuspendOverlay.classList.add("open");
+
+      if (!autoSuspendTickTimer) {
+        autoSuspendTickTimer = setInterval(() => {
+          const left = Math.max(0, (autoSuspendDeadlineMs - Date.now()) / 1000);
+          paintAutoSuspendRing(left, autoSuspendWarnTotal);
+        }, 250);
+      }
+    }
+
+    async function cancelAutoSuspendFromOverlay() {
+      if (autoSuspendCancelling) return;
+      autoSuspendCancelling = true;
+      stopAutoSuspendLocalTick();
+      elAutoSuspendOverlay.classList.remove("open", "urgent", "critical");
+      showToast("Suspensión automática cancelada");
+      try {
+        await api("/api/auto-suspend/cancel", "POST", {});
+        await pollStatus();
+      } catch (_) {
+      } finally {
+        autoSuspendCancelling = false;
+      }
     }
 
     async function loadChannels() {
@@ -2329,6 +2562,7 @@
             : (ev.title || "");
           if (title) {
             evInfo = {
+              uid: ev.uid || "",
               title,
               competition: ev.competition || "",
               sport: ev.sport || "",
@@ -2559,6 +2793,24 @@
         await api("/api/suspend", "POST", {});
       } catch (_) {}
     });
+
+    elTestAutoSuspendBtn.addEventListener("click", async () => {
+      closePowerModal();
+      try {
+        const res = await api("/api/auto-suspend/test", "POST", {});
+        if (res && res.ok) {
+          const g = Number(res.grace_seconds) || 0;
+          const w = Number(res.warning_seconds) || 60;
+          const gTxt = g >= 60 ? `${Math.round(g / 60)} min` : `${g}s`;
+          showToast(`Prueba armada: aviso en ${gTxt} (+${w}s cuenta atrás)`);
+          await pollStatus();
+        }
+      } catch (_) {
+        showToast("No se pudo iniciar la prueba");
+      }
+    });
+
+    elAutoSuspendOverlay.addEventListener("click", cancelAutoSuspendFromOverlay);
 
     elPoweroffActionBtn.addEventListener("click", async () => {
       closePowerModal();

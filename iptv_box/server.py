@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -24,7 +25,7 @@ import qrcode
 import qrcode.image.svg
 
 from agenda import AgendaCache
-from scores import LiveScoresCache
+from scores import LiveScoresCache, _teams_match
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -43,6 +44,13 @@ ACESTREAM_API = os.environ.get(
     "ACESTREAM_API", "http://127.0.0.1:6878/webui/api/service?method=get_version"
 )
 PORT = int(os.environ.get("IPTV_PORT", "8080"))
+
+# Auto-suspensión tras finalizar el partido:
+# Fase de pruebas: 60s (1 min) de espera + 60s (1 min) de aviso en pantalla.
+# Cuando se confirme que funciona bien, cambiar el valor por defecto a "1740" (29 min).
+AUTO_SUSPEND_GRACE_SECONDS = int(os.environ.get("IPTV_POST_MATCH_GRACE_SECS", "60"))
+AUTO_SUSPEND_WARNING_SECONDS = int(os.environ.get("IPTV_POST_MATCH_WARN_SECS", "60"))
+AUTO_SUSPEND_SCORE_POLL_INTERVAL = 20.0
 
 EXTINF_ATTR_RE = re.compile(r'([\w-]+)="([^"]*)"')
 BASE_NAME_STRIP_RE = re.compile(
@@ -514,6 +522,16 @@ class IPTVController:
         self.agenda = AgendaCache()
         self.scores = LiveScoresCache()
 
+        self.auto_suspend_phase: str = "off"  # off | grace | warning
+        self.auto_suspend_warn_at: float = 0.0
+        self.auto_suspend_deadline: float = 0.0
+        self.auto_suspend_reason: str = ""
+        self.auto_suspend_test_mode: bool = False
+        self.auto_suspend_cancelled_seq: int = -1
+        self.auto_suspend_cancelled_uid: str = ""
+        self.last_post_match_check: float = 0.0
+        self.last_suspend_osd_sec: int = -1
+
         self.monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self.monitor_thread.start()
 
@@ -882,6 +900,7 @@ class IPTVController:
         clean_event: Optional[Dict[str, Any]] = None
         if isinstance(event, dict) and str(event.get("title") or "").strip():
             clean_event = {
+                "uid": str(event.get("uid", "")).strip()[:120],
                 "title": str(event.get("title", "")).strip()[:140],
                 "competition": str(event.get("competition", "")).strip()[:90],
                 "sport": str(event.get("sport", "")).strip()[:40],
@@ -905,6 +924,8 @@ class IPTVController:
                 self.current_event = clean_event
             elif not same_group:
                 self.current_event = None
+            if not same_group:
+                self._reset_auto_suspend_locked()
             self.current_channel = ch
             self.state = "connecting"
             if self.current_event:
@@ -926,6 +947,7 @@ class IPTVController:
             self.play_seq += 1
             self._kill_mpv_locked()
             self._stop_ace_session_locked()
+            self._reset_auto_suspend_locked()
             self.current_channel = None
             self.current_event = None
             self.state = "idle"
@@ -1149,11 +1171,196 @@ class IPTVController:
             log.info("Lista canales.m3u desactualizada (>2h); refrescando automáticamente...")
             threading.Thread(target=self.refresh_channels_remote, daemon=True).start()
 
+    def _reset_auto_suspend_locked(self) -> None:
+        self.auto_suspend_phase = "off"
+        self.auto_suspend_warn_at = 0.0
+        self.auto_suspend_deadline = 0.0
+        self.auto_suspend_reason = ""
+        self.auto_suspend_test_mode = False
+        self.last_suspend_osd_sec = -1
+
+    def cancel_auto_suspend(self) -> Dict[str, Any]:
+        with self.lock:
+            was_active = self.auto_suspend_phase != "off"
+            self.auto_suspend_cancelled_seq = self.play_seq
+            if self.current_event:
+                self.auto_suspend_cancelled_uid = (
+                    str(self.current_event.get("uid") or self.current_event.get("title") or "").strip()
+                )
+            self._reset_auto_suspend_locked()
+            if was_active and self.mpv_proc is not None:
+                self.mpv_command(["show-text", "Suspensión automática cancelada", "2800"], timeout=0.4)
+        if was_active:
+            log.info("Auto-suspensión post-partido cancelada desde el mando móvil.")
+        return {"ok": True, "cancelled": True, "was_active": was_active}
+
+    def trigger_auto_suspend_test(
+        self,
+        grace_seconds: Optional[int] = None,
+        warning_seconds: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        grace = AUTO_SUSPEND_GRACE_SECONDS if grace_seconds is None else max(0, min(3600, int(grace_seconds)))
+        warn = AUTO_SUSPEND_WARNING_SECONDS if warning_seconds is None else max(5, min(600, int(warning_seconds)))
+        now = time.time()
+        with self.lock:
+            self.auto_suspend_cancelled_seq = -1
+            self.auto_suspend_cancelled_uid = ""
+            self.auto_suspend_test_mode = True
+            self.auto_suspend_warn_at = now + grace
+            self.auto_suspend_deadline = self.auto_suspend_warn_at + warn
+            self.auto_suspend_phase = "grace" if grace > 0 else "warning"
+            if self.current_event and self.current_event.get("title"):
+                self.auto_suspend_reason = str(self.current_event["title"])
+            elif self.current_channel and self.current_channel.get("name"):
+                self.auto_suspend_reason = f"Prueba · {self.current_channel['name']}"
+            else:
+                self.auto_suspend_reason = "Prueba de auto-suspensión"
+            self.last_suspend_osd_sec = -1
+            if self.mpv_proc is not None and grace > 0:
+                self.mpv_command(
+                    ["show-text", f"Prueba: aviso de suspensión en {grace}s", "3000"],
+                    timeout=0.4,
+                )
+        log.info("Prueba de auto-suspensión iniciada (espera=%ds, aviso=%ds).", grace, warn)
+        return {
+            "ok": True,
+            "grace_seconds": grace,
+            "warning_seconds": warn,
+            "phase": self.auto_suspend_phase,
+        }
+
+    def _is_current_match_finished(self, event: Dict[str, Any]) -> Optional[str]:
+        """Comprueba si el partido asociado al canal actual figura como finalizado ('post') en ESPN."""
+        try:
+            scores_res = self.get_live_scores(force=False)
+        except Exception:
+            return None
+        scores_map = scores_res.get("scores") if isinstance(scores_res, dict) else None
+        if not isinstance(scores_map, dict) or not scores_map:
+            return None
+
+        ev_uid = str(event.get("uid") or "").strip()
+        if ev_uid and ev_uid in scores_map:
+            sc = scores_map.get(ev_uid) or {}
+            if sc.get("state") == "post":
+                return str(event.get("title") or "Partido finalizado")
+            return None
+
+        # Respaldo por nombres de equipos si el evento no traía uid
+        ev_home = str(event.get("home") or "").strip()
+        ev_away = str(event.get("away") or "").strip()
+        if not ev_home or not ev_away:
+            return None
+
+        ag = self.get_agenda(force=False)
+        for ag_ev in (ag.get("events") or []):
+            ag_uid = ag_ev.get("uid")
+            if not ag_uid or ag_uid not in scores_map:
+                continue
+            ah = str(ag_ev.get("home") or "")
+            aa = str(ag_ev.get("away") or "")
+            if not ah or not aa:
+                continue
+            if (_teams_match(ev_home, ah) and _teams_match(ev_away, aa)) or (
+                _teams_match(ev_home, aa) and _teams_match(ev_away, ah)
+            ):
+                sc = scores_map.get(ag_uid) or {}
+                if sc.get("state") == "post":
+                    return str(event.get("title") or f"{ev_home} vs {ev_away}")
+                return None
+        return None
+
+    def _tick_auto_suspend(self) -> None:
+        now = time.time()
+        should_check_event: Optional[Dict[str, Any]] = None
+        check_seq = -1
+        should_suspend = False
+
+        with self.lock:
+            phase = self.auto_suspend_phase
+            if phase == "off":
+                if (
+                    self.state in ("playing", "paused")
+                    and self.current_event
+                    and self.play_seq != self.auto_suspend_cancelled_seq
+                ):
+                    ev_key = str(
+                        self.current_event.get("uid") or self.current_event.get("title") or ""
+                    ).strip()
+                    if not (ev_key and ev_key == self.auto_suspend_cancelled_uid):
+                        if (now - self.last_post_match_check) >= AUTO_SUSPEND_SCORE_POLL_INTERVAL:
+                            self.last_post_match_check = now
+                            should_check_event = dict(self.current_event)
+                            check_seq = self.play_seq
+            elif phase == "grace":
+                if not self.auto_suspend_test_mode and self.state not in ("playing", "paused"):
+                    self._reset_auto_suspend_locked()
+                elif now >= self.auto_suspend_warn_at:
+                    self.auto_suspend_phase = "warning"
+                    self.last_suspend_osd_sec = -1
+                    log.info(
+                        "Iniciando cuenta atrás de aviso (%ds) antes de suspender (%s).",
+                        AUTO_SUSPEND_WARNING_SECONDS,
+                        self.auto_suspend_reason,
+                    )
+            elif phase == "warning":
+                if not self.auto_suspend_test_mode and self.state not in ("playing", "paused"):
+                    self._reset_auto_suspend_locked()
+                elif now >= self.auto_suspend_deadline:
+                    reason = self.auto_suspend_reason
+                    self._reset_auto_suspend_locked()
+                    should_suspend = True
+                    log.info("Auto-suspensión ejecutada tras cuenta atrás (%s).", reason)
+                else:
+                    remaining = max(1, int(math.ceil(self.auto_suspend_deadline - now)))
+                    if remaining != self.last_suspend_osd_sec:
+                        self.last_suspend_osd_sec = remaining
+                        if self.mpv_proc is not None:
+                            mins, secs = divmod(remaining, 60)
+                            t_str = f"{mins}:{secs:02d}" if mins else f"{secs}s"
+                            osd_msg = (
+                                f"Partido finalizado · Suspendiendo Deco TV en {t_str}\n"
+                                "Pulsa en cualquier sitio del mando móvil para cancelar"
+                            )
+                            self.mpv_command(["show-text", osd_msg, "2200"], timeout=0.4)
+
+        if should_check_event is not None:
+            finished_title = self._is_current_match_finished(should_check_event)
+            if finished_title:
+                ts = time.time()
+                with self.lock:
+                    if (
+                        self.play_seq == check_seq
+                        and self.state in ("playing", "paused")
+                        and self.auto_suspend_phase == "off"
+                        and self.play_seq != self.auto_suspend_cancelled_seq
+                    ):
+                        self.auto_suspend_test_mode = False
+                        self.auto_suspend_reason = finished_title
+                        self.auto_suspend_warn_at = ts + AUTO_SUSPEND_GRACE_SECONDS
+                        self.auto_suspend_deadline = (
+                            self.auto_suspend_warn_at + AUTO_SUSPEND_WARNING_SECONDS
+                        )
+                        self.auto_suspend_phase = (
+                            "grace" if AUTO_SUSPEND_GRACE_SECONDS > 0 else "warning"
+                        )
+                        self.last_suspend_osd_sec = -1
+                        log.info(
+                            "Partido finalizado detectado (%s). Auto-suspensión en %ds + %ds de aviso.",
+                            finished_title,
+                            AUTO_SUSPEND_GRACE_SECONDS,
+                            AUTO_SUSPEND_WARNING_SECONDS,
+                        )
+
+        if should_suspend:
+            self.suspend_system()
+
     def _monitor_loop(self) -> None:
         while True:
             time.sleep(0.8)
             self._check_acestream()
             self._auto_refresh_if_stale()
+            self._tick_auto_suspend()
             with self.lock:
                 if self.state == "error" and self.error_until and time.time() > self.error_until:
                     self.state = "idle"
@@ -1190,6 +1397,8 @@ class IPTVController:
                             self.current_channel = None
                             self.current_event = None
                             self.status_message = ""
+                            if not self.auto_suspend_test_mode:
+                                self._reset_auto_suspend_locked()
                     continue
 
                 # Consultar estado por IPC de mpv
@@ -1375,6 +1584,24 @@ class IPTVController:
         vol = self.get_volume()
         with self.lock:
             siblings = self.get_siblings(self.current_channel)
+            now = time.time()
+            auto_suspend_info: Dict[str, Any] = {
+                "phase": self.auto_suspend_phase,
+                "reason": self.auto_suspend_reason,
+                "grace_seconds": AUTO_SUSPEND_GRACE_SECONDS,
+                "warning_seconds": AUTO_SUSPEND_WARNING_SECONDS,
+                "seconds_to_warning": (
+                    max(0, int(math.ceil(self.auto_suspend_warn_at - now)))
+                    if self.auto_suspend_phase == "grace"
+                    else 0
+                ),
+                "remaining_seconds": (
+                    max(0, int(math.ceil(self.auto_suspend_deadline - now)))
+                    if self.auto_suspend_phase in ("grace", "warning")
+                    else 0
+                ),
+                "test_mode": self.auto_suspend_test_mode,
+            }
             return {
                 "state": self.state,
                 "message": self.status_message,
@@ -1393,6 +1620,7 @@ class IPTVController:
                 "playback_time": int(self.playback_time),
                 "refreshing": self.refreshing,
                 "help_active": self.help_active,
+                "auto_suspend": auto_suspend_info,
                 "local_ip": get_local_ip(),
                 "port": PORT,
             }
@@ -1578,6 +1806,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(controller.suspend_system())
         elif path == "/api/poweroff":
             self._send_json(controller.poweroff_system())
+        elif path == "/api/auto-suspend/cancel":
+            self._send_json(controller.cancel_auto_suspend())
+        elif path == "/api/auto-suspend/test":
+            self._send_json(
+                controller.trigger_auto_suspend_test(
+                    grace_seconds=body.get("grace_seconds"),
+                    warning_seconds=body.get("warning_seconds"),
+                )
+            )
         else:
             self._send_json({"ok": False, "error": "Endpoint no encontrado"}, status=404)
 
