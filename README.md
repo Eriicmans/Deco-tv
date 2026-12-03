@@ -9,12 +9,25 @@ Sistema que convierte un portátil **HP Pavilion Sleekbook 15** (Intel Core i3-3
 ```text
 deco-tv/
 ├── iptv_box/
-│   ├── server.py          # Backend HTTP (:8080), IPC con mpv, prebuffer Ace Stream y volumen
+│   ├── server.py          # Servidor HTTP (:8080) y rutas REST/estáticos
+│   ├── controller.py      # Orquestador principal (prebuffer Ace Stream, estado, auto-suspensión)
+│   ├── channels.py        # Parser de listas .m3u, agrupación de duplicados y favoritos
+│   ├── mpv_client.py      # Control de mpv (subproceso, IPC Unix, pistas de audio y overlays ASS)
+│   ├── system_control.py  # Integración OS Linux (volumen pactl, ayuda agy, suspender/apagar)
+│   ├── metrics.py         # Telemetría de hardware leyendo /proc y /sys sin tocar HDD
+│   ├── config.py          # Configuración central, rutas, variables de entorno e IP local
+│   ├── agenda.py          # Caché y parseo de agenda deportiva
+│   ├── scores.py          # Marcadores en directo (ESPN)
 │   ├── tv_window.py       # Ventana kiosco GTK3 + WebKit2GTK 4.1 efímera (sin caché en disco)
 │   ├── iniciar_deco.sh    # Script de arranque gráfico (HDMI + servicio + ventana TV)
 │   └── static/
-│       ├── tv.html        # Pantalla de TV minimalista (QR, reloj, estado, tarjeta de carga)
-│       └── remote.html    # Mando web móvil (buscador, categorías, favoritos, controles)
+│       ├── tv.html        # Estructura HTML de la pantalla TV
+│       ├── remote.html    # Estructura HTML del mando web móvil
+│       ├── css/           # Hojas de estilo separadas (tv.css, remote.css)
+│       ├── js/            # Lógica cliente separada (tv.js, remote.js)
+│       └── wallpapers/    # Fondos de pantalla rotativos de la TV
+├── tests/
+│   └── test_deco_tv.py    # Tests unitarios y de API HTTP (solo librería estándar)
 ├── actualizar_canales.py  # Extractor automático de canales desde markellinks.app
 ├── configurar_hdmi.sh     # Configuración de salida/audio HDMI y desactivación de DPMS
 ├── system/                # Plantillas de servicios y configuración del sistema
